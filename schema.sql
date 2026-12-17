@@ -90,6 +90,20 @@ CREATE TABLE apartments (
 CREATE INDEX idx_apartments_building_id ON apartments(building_id);
 CREATE INDEX idx_apartments_status ON apartments(status);
 
+-- Single-use registration invitations bind a resident to a household.
+CREATE TABLE invitation_codes (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    code            VARCHAR(128) NOT NULL UNIQUE,
+    apartment_id    UUID NOT NULL REFERENCES apartments(id) ON DELETE RESTRICT,
+    relationship    VARCHAR(30) NOT NULL DEFAULT 'OWNER',
+    is_primary      BOOLEAN NOT NULL DEFAULT FALSE,
+    expires_at      TIMESTAMPTZ NOT NULL,
+    used_at         TIMESTAMPTZ,
+    created_by      UUID REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE INDEX idx_invitation_codes_apartment ON invitation_codes(apartment_id);
+
 CREATE TABLE residents (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id         UUID UNIQUE REFERENCES users(id) ON DELETE SET NULL,

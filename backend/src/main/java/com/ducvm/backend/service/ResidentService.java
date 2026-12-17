@@ -2,6 +2,8 @@ package com.ducvm.backend.service;
 
 import com.ducvm.backend.entity.ApartmentResident;
 import com.ducvm.backend.entity.Resident;
+import com.ducvm.backend.dto.response.ResidentResponses;
+import com.ducvm.backend.dto.response.OperationResponse;
 import com.ducvm.backend.enums.ResidentRelationship;
 import java.time.LocalDate;
 import java.util.Optional;
@@ -10,19 +12,21 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 public interface ResidentService {
-    Resident createResident(Resident resident);
+    ResidentResponses.Resident createResident(Resident resident);
 
-    Optional<Resident> findResident(UUID residentId);
+    Optional<ResidentResponses.Resident> findResident(UUID residentId);
 
-    Optional<Resident> findResidentByUserId(UUID userId);
+    Optional<ResidentResponses.Resident> findResidentByUserId(UUID userId);
 
-    Page<Resident> findResidents(Pageable pageable);
+    Page<ResidentResponses.Resident> findResidents(Pageable pageable);
 
-    Resident updateResident(UUID residentId, Resident changes);
+    Page<ResidentResponses.Resident> findResidentsForManager(UUID managerId, Pageable pageable);
 
-    void deleteResident(UUID residentId);
+    ResidentResponses.Resident updateResident(UUID residentId, Resident changes);
 
-    ApartmentResident linkResidentToApartment(
+    OperationResponse deleteResident(UUID residentId);
+
+    ResidentResponses.ApartmentLink linkResidentToApartment(
         UUID residentId,
         UUID apartmentId,
         ResidentRelationship relationship,
@@ -30,5 +34,5 @@ public interface ResidentService {
         LocalDate startDate
     );
 
-    ApartmentResident endApartmentResidency(UUID apartmentResidentId, LocalDate endDate);
+    ResidentResponses.ApartmentLink endApartmentResidency(UUID apartmentResidentId, LocalDate endDate);
 }

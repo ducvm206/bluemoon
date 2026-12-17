@@ -27,4 +27,16 @@ public interface FeeRateRepository extends JpaRepository<FeeRate, UUID> {
     default Optional<FeeRate> findEffectiveRate(UUID categoryId, LocalDate effectiveDate) {
         return findEffectiveRates(categoryId, effectiveDate).stream().findFirst();
     }
+
+    @Query("""
+        select case when count(rate) > 0 then true else false end from FeeRate rate
+        where rate.feeCategory.id = :categoryId
+          and (:newEnd is null or rate.effectiveFrom <= :newEnd)
+          and (rate.effectiveTo is null or rate.effectiveTo >= :newStart)
+        """)
+    boolean existsOverlappingRate(
+        @Param("categoryId") UUID categoryId,
+        @Param("newStart") LocalDate newStart,
+        @Param("newEnd") LocalDate newEnd
+    );
 }

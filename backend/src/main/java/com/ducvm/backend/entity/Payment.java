@@ -1,5 +1,7 @@
 package com.ducvm.backend.entity;
 
+import com.ducvm.backend.util.Constant;
+
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -23,7 +25,7 @@ public class Payment extends BaseUuidEntity {
     private BigDecimal amount;
 
     @Column(name = "currency", nullable = false, length = 3)
-    private String currency = "VND";
+    private String currency = Constant.CURRENCY_VND;
 
     @Column(name = "method", nullable = false, length = 20)
     private String method;

@@ -1,14 +1,18 @@
 package com.ducvm.backend.service;
 
 import com.ducvm.backend.entity.PaymentAttachment;
+import com.ducvm.backend.dto.response.PaymentResponses;
+import com.ducvm.backend.dto.response.OperationResponse;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.web.multipart.MultipartFile;
 
 public interface PaymentAttachmentService {
-    PaymentAttachment storeProof(MultipartFile file, UUID uploadedBy);
+    PaymentResponses.Attachment storeProof(MultipartFile file, UUID uploadedBy);
 
-    Optional<PaymentAttachment> findProof(UUID attachmentId);
+    Optional<PaymentResponses.Attachment> findProof(UUID attachmentId);
 
-    void deleteUnusedProof(UUID attachmentId);
+    Optional<PaymentResponses.ProofContent> readProof(UUID attachmentId);
+
+    OperationResponse deleteUnusedProof(UUID attachmentId);
 }

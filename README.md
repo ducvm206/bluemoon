@@ -54,7 +54,8 @@
   - [14. Kiểm thử nghiệm thu tối thiểu](#14-kiểm-thử-nghiệm-thu-tối-thiểu)
   - [15. Tài liệu tham khảo kỹ thuật](#15-tài-liệu-tham-khảo-kỹ-thuật)
   - [16. Các quyết định đã chốt](#16-các-quyết-định-đã-chốt)
-  - [17. Request and Response Formatting Rules](#17-request-and-response-formatting-rules)
+  - [17. Quy tắc định dạng Request và Response](#17-quy-tắc-định-dạng-request-và-response)
+  - [18. Hợp đồng Request và Response của API](#18-hợp-đồng-request-và-response-của-api)
 
 ---
 
@@ -151,6 +152,9 @@ Các endpoint auth dự kiến:
 - `POST /api/v1/admin/users` — ADMIN tạo tài khoản; role được kiểm tra ở
   server.
 - `PATCH /api/v1/admin/users/{id}/status` — khóa/mở tài khoản.
+- `DELETE /api/v1/users/{id}` — MANAGER xóa tài khoản RESIDENT trong
+  phạm vi tòa nhà được giao; ADMIN dùng `/api/v1/admin/users/{id}`.
+- `POST /api/v1/invitations` — ADMIN/MANAGER tạo mã mời một lần cho căn hộ.
 
 ## 4. Chức năng cần triển khai
 
@@ -247,8 +251,18 @@ Giữ các bảng nghiệp vụ cốt lõi sau:
 
 Tổng cộng 15 bảng nghiệp vụ theo danh sách trong SRS. Bổ sung
 `payment_attachments` để lưu metadata bằng chứng thanh toán thủ công và
-các bảng kỹ thuật như `refresh_tokens`, `stripe_webhook_events` để hỗ
-trợ bảo mật và xử lý webhook.
+các bảng kỹ thuật như `refresh_tokens`, `stripe_webhook_events` và
+`invitation_codes` để hỗ trợ xác thực, xử lý webhook và mã mời Resident
+được liên kết với căn hộ, có hạn dùng và chỉ sử dụng một lần.
+
+`invitation_codes` nên giữ thành bảng riêng: mỗi mã có thể gắn với một
+căn hộ, quan hệ cư dân, người tạo, thời hạn và trạng thái đã sử dụng.
+Thiết kế này cho phép nhiều mã còn hiệu lực trên cùng căn hộ, tra cứu mã
+duy nhất và khóa bản ghi khi đăng ký để ngăn hai request dùng cùng mã.
+Token ký số tự chứa có thể bỏ lưu mã trong database, nhưng không thể bảo
+đảm chỉ dùng một lần nếu không lưu trạng thái đã dùng ở database hoặc
+cache. Lưu danh sách mã trong cột JSON của căn hộ tránh thêm bảng nhưng
+làm truy vấn, ràng buộc duy nhất và cập nhật đồng thời phức tạp hơn.
 
 ### 5.2. Quy tắc dữ liệu quan trọng
 
@@ -377,7 +391,8 @@ và response format thống nhất.
 | Resource        | Endpoint chính                                                                                 | Quyền                              |
 | :-------------- | :---------------------------------------------------------------------------------------------- | :---------------------------------- |
 | Auth            | `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/me`          | Public/Authenticated                |
-| Users           | `/admin/users`, `/admin/users/{id}`                                                         | ADMIN                               |
+| Users           | `/admin/users`, `/admin/users/{id}`, `/users/{id}`                                           | ADMIN; MANAGER xóa Resident theo phạm vi |
+| Invitations     | `/invitations`                                                                               | ADMIN, MANAGER theo tòa nhà         |
 | Buildings       | `/buildings`                                                                                  | ADMIN, MANAGER                      |
 | Apartments      | `/apartments`                                                                                 | ADMIN, MANAGER                      |
 | Residents       | `/residents`                                                                                  | ADMIN, MANAGER                      |
@@ -679,12 +694,16 @@ và Maintenance có thể triển khai song song sau khi các luồng cốt lõi
 
 ---
 
-## 17. Request and Response Formatting Rules
+## 17. Quy tắc định dạng Request và Response
 
-### Requests
+### Request
 
-- Request bodies use JSON with simple key-value pairs. Use field names
-  defined by the endpoint; do not wrap fields in an extra `data` object.
+- Request body dùng JSON với các cặp key-value đơn giản. Sử dụng đúng tên
+  trường được định nghĩa cho từng endpoint; không bọc các trường trong
+  object `data` bổ sung.
+- Endpoint cần xác thực yêu cầu header
+  `Authorization: Bearer <accessToken>`. Backend xác thực JWT, đồng thời
+  kiểm tra role và phạm vi tài nguyên được phép truy cập.
 
 ```json
 {
@@ -693,9 +712,9 @@ và Maintenance có thể triển khai song song sau khi các luồng cốt lõi
 }
 ```
 
-### Responses
+### Response
 
-- Every API response uses the same top-level structure:
+- Mọi API response đều dùng chung cấu trúc ở cấp cao nhất:
 
 ```json
 {
@@ -704,7 +723,621 @@ và Maintenance có thể triển khai song song sau khi các luồng cốt lõi
 }
 ```
 
-- `code` is a number and must match the HTTP status code.
-- `data` contains the necessary response data on success, or the error
-  message/details on failure. Keep the HTTP status and `code` consistent
-  for both success and error responses.
+- `code` là số và phải trùng với HTTP status code.
+- Khi thành công, `data` chứa dữ liệu response cần thiết. Khi có lỗi,
+  `data` chứa thông báo lỗi và thông tin chi tiết liên quan. HTTP status
+  và `code` phải thống nhất trong cả response thành công lẫn response lỗi.
+
+---
+
+## 18. Hợp đồng Request và Response của API
+
+Phần này mô tả hợp đồng API Spring Boot dành cho frontend. Các đường dẫn
+dưới đây được tính tương đối từ `/api/v1`. Trường trong request JSON là
+các cặp key-value đơn giản, không bọc thêm object. UUID trong path/query
+được gửi dưới dạng chuỗi; ngày theo ISO-8601 (`YYYY-MM-DD`), thời điểm
+theo ISO-8601 date-time và số tiền là số thập phân theo VND. Trừ khi có
+ghi chú **Public**, hãy gửi header `Authorization: Bearer <accessToken>`.
+Backend kiểm tra role và phạm vi tài nguyên của người dùng đã đăng nhập.
+
+Response thành công có dạng `{"code": <HTTP status>, "data": <value>}`.
+Lỗi dùng cùng envelope; `data` chứa `message`, có thể có `details`,
+`path` và `timestamp`. Dữ liệu phân trang trong `data` gồm các trường
+`items`, `page`, `size`, `totalElements` và `totalPages`.
+Truyền bộ lọc và thông tin phân trang qua query parameter của GET; không
+gửi request body cho GET. Trừ khi ghi chú khác, request thay đổi dữ liệu
+nhận JSON theo DTO đã nêu và trả DTO response tương ứng bên trong `data`.
+
+### Xác thực và tài khoản
+
+| Phương thức và đường dẫn | Request | Dữ liệu response | Quyền truy cập |
+| --- | --- | --- | --- |
+| `POST /auth/register` | `AuthRequests.RegisterResident`: `email`, `password`, `invitationCode`, `fullName`, `phone` | `AuthResponses.CurrentUser` (201) | Công khai; chỉ đăng ký Resident |
+| `POST /auth/login` | `AuthRequests.Login`: `email`, `password` | `AuthResponses.Token` | Công khai |
+| `POST /auth/refresh` | `AuthRequests.RefreshToken`: `refreshToken` | `AuthResponses.Token` | Công khai |
+| `POST /auth/logout` | `AuthRequests.Logout`: `refreshToken` | `OperationResponse` | Công khai; thu hồi refresh token đã gửi |
+| `GET /auth/me` | — | `AuthResponses.CurrentUser` | Đã đăng nhập |
+| `POST /auth/change-password` | `AuthRequests.ChangePassword`: `currentPassword`, `newPassword` | `OperationResponse` | Đã đăng nhập |
+| `POST /admin/users` | `UserRequests.Create`: `email`, `password`, `fullName`, `phone`, `role` | `UserResponse` (201) | ADMIN |
+| `GET /admin/users` | Query: `role`, `status`, `page`, `size` (mặc định page 0, size 20) | `PageResponse<UserResponse>` | ADMIN |
+| `GET /admin/users/{id}` | — | `UserResponse` | ADMIN |
+| `PUT /admin/users/{id}` | `UserRequests.Update`: `fullName`, `phone`, `avatarUrl` | `UserResponse` | ADMIN |
+| `PATCH /admin/users/{id}/status` | `UserRequests.UpdateStatus`: `status` | `UserResponse` | ADMIN |
+| `DELETE /admin/users/{id}` | — | `OperationResponse` | ADMIN |
+| `DELETE /users/{id}` | — | `OperationResponse` | MANAGER; chỉ tài khoản trong phạm vi quản lý |
+
+Ví dụ chi tiết (các endpoint khác trong bảng dùng các trường của DTO ghi
+ở cột Request và Response data; GET không có request body, bộ lọc nằm ở
+query string):
+
+#### `POST /auth/register`
+
+Trường request: `email`, `password`, `invitationCode`, `fullName`, `phone`.
+Trường response: `id`, `email`, `fullName`, `role`, `status`, `emailVerifiedAt`.
+
+Request:
+
+```json
+{
+  "email": "resident@example.com",
+  "password": "example-password",
+  "invitationCode": "INV-EXAMPLE-2026",
+  "fullName": "Nguyen Van An",
+  "phone": "+84901234567"
+}
+```
+
+Response (HTTP 201):
+
+```json
+{
+  "code": 201,
+  "data": {
+    "id": "a8b735a5-f121-4db5-90be-11a8a6f2094e",
+    "email": "resident@example.com",
+    "fullName": "Nguyen Van An",
+    "role": "RESIDENT",
+    "status": "ACTIVE",
+    "emailVerifiedAt": null
+  }
+}
+```
+
+#### `POST /auth/login` and `POST /auth/refresh`
+
+`/auth/login` request fields: `email`, `password`. `/auth/refresh` request
+field: `refreshToken`. Both return fields `tokenType`, `accessToken`,
+`refreshToken`, `expiresInSeconds`.
+
+```json
+{
+  "email": "resident@example.com",
+  "password": "example-password"
+}
+```
+
+```json
+{
+  "refreshToken": "<refresh-token>"
+}
+```
+
+Response (HTTP 200):
+
+```json
+{
+  "code": 200,
+  "data": {
+    "tokenType": "Bearer",
+    "accessToken": "<access-token>",
+    "refreshToken": "<refresh-token>",
+    "expiresInSeconds": 900
+  }
+}
+```
+
+#### `POST /auth/logout` and `POST /auth/change-password`
+
+Request fields respectively: `refreshToken`; `currentPassword`,
+`newPassword`. Both return `successful`, `message`.
+
+```json
+{
+  "refreshToken": "<refresh-token>"
+}
+```
+
+```json
+{
+  "currentPassword": "old-password",
+  "newPassword": "new-password"
+}
+```
+
+Response (HTTP 200):
+
+```json
+{
+  "code": 200,
+  "data": {
+    "successful": true,
+    "message": "Operation completed"
+  }
+}
+```
+
+#### `GET /auth/me`
+
+Request: no body; send the bearer token. Response uses the same current-user
+fields as `/auth/register`.
+
+```json
+{
+  "code": 200,
+  "data": {
+    "id": "a8b735a5-f121-4db5-90be-11a8a6f2094e",
+    "email": "resident@example.com",
+    "fullName": "Nguyen Van An",
+    "role": "RESIDENT",
+    "status": "ACTIVE",
+    "emailVerifiedAt": null
+  }
+}
+```
+
+#### `POST /admin/users`, `PUT /admin/users/{id}`, and `PATCH /admin/users/{id}/status`
+
+Create fields: `email`, `password`, `fullName`, `phone`, `role`. Update
+fields: `fullName`, `phone`, `avatarUrl`. Status update field: `status`.
+All return a `UserResponse` with `id`, `role`, `email`, `fullName`,
+`phone`, `avatarUrl`, `status`, `emailVerifiedAt`, `lastLoginAt`,
+`createdAt`, and `updatedAt`.
+
+```json
+{
+  "email": "manager@example.com",
+  "password": "example-password",
+  "fullName": "Tran Thi Binh",
+  "phone": "+84901234567",
+  "role": "MANAGER"
+}
+```
+
+```json
+{
+  "code": 201,
+  "data": {
+    "id": "da29a980-bbaf-4f5e-9541-cc94127e45a8",
+    "role": "MANAGER",
+    "email": "manager@example.com",
+    "fullName": "Tran Thi Binh",
+    "phone": "+84901234567",
+    "avatarUrl": null,
+    "status": "ACTIVE",
+    "emailVerifiedAt": null,
+    "lastLoginAt": null,
+    "createdAt": "2026-12-17T10:30:00+07:00",
+    "updatedAt": "2026-12-17T10:30:00+07:00"
+  }
+}
+```
+
+#### `POST /residents`, `PUT /residents/me`, and `PUT /residents/{id}`
+
+Request fields: `userId`, `fullName`, `phone`, `email`, `identityNumber`,
+`dateOfBirth`, `emergencyContactName`, `emergencyContactPhone`.
+`userId` is omitted for self-service profile updates. Response data is a
+`ResidentResponses.Resident` object.
+
+```json
+{
+  "userId": "a8b735a5-f121-4db5-90be-11a8a6f2094e",
+  "fullName": "Nguyen Van An",
+  "phone": "+84901234567",
+  "email": "resident@example.com",
+  "identityNumber": "012345678901",
+  "dateOfBirth": "1990-04-15",
+  "emergencyContactName": "Nguyen Thi Hoa",
+  "emergencyContactPhone": "+84907654321"
+}
+```
+
+```json
+{
+  "code": 200,
+  "data": {
+    "id": "a8b735a5-f121-4db5-90be-11a8a6f2094e",
+    "userId": "a8b735a5-f121-4db5-90be-11a8a6f2094e",
+    "fullName": "Nguyen Van An",
+    "phone": "+84901234567",
+    "email": "resident@example.com",
+    "identityNumber": "012345678901",
+    "dateOfBirth": "1990-04-15",
+    "emergencyContactName": "Nguyen Thi Hoa",
+    "emergencyContactPhone": "+84907654321",
+    "apartments": []
+  }
+}
+```
+
+### Lời mời, tòa nhà, căn hộ và cư dân
+
+| Phương thức và đường dẫn | Request | Dữ liệu response | Quyền truy cập |
+| --- | --- | --- | --- |
+| `POST /invitations` | `InvitationRequests.Create`: `apartmentId`, `relationship`, `primary`, `expiresAt` | `InvitationCodeResponse` (201) | ADMIN, MANAGER trong phạm vi được cấp quyền |
+| `POST /buildings` | `BuildingRequests.Upsert`: `name`, `address`, `description`, `managerId` | `BuildingResponse` (201) | ADMIN, MANAGER |
+| `GET /buildings` | Query: `name`, `managerId`, `page`, `size` | `PageResponse<BuildingResponse>` | ADMIN, MANAGER |
+| `GET /buildings/{id}` | — | `BuildingResponse` | ADMIN, MANAGER trong phạm vi được cấp quyền |
+| `PUT /buildings/{id}` | `BuildingRequests.Upsert`: `name`, `address`, `description`, `managerId` | `BuildingResponse` | ADMIN, MANAGER trong phạm vi được cấp quyền |
+| `DELETE /buildings/{id}` | — | `OperationResponse` | ADMIN, MANAGER trong phạm vi được cấp quyền |
+| `POST /apartments` | `ApartmentRequests.Upsert`: `buildingId`, `apartmentNumber`, `floorNumber`, `areaSqm`, `status`, `description` | `ApartmentResponse` (201) | ADMIN, MANAGER trong phạm vi được cấp quyền |
+| `GET /apartments` | Query: `buildingId`, `status`, `page`, `size` | `PageResponse<ApartmentResponse>` | ADMIN, MANAGER; dữ liệu Resident giới hạn theo phạm vi |
+| `GET /apartments/{id}` | — | `ApartmentResponse` | Đã đăng nhập, trong phạm vi được cấp quyền |
+| `PUT /apartments/{id}` | `ApartmentRequests.Upsert`: `buildingId`, `apartmentNumber`, `floorNumber`, `areaSqm`, `status`, `description` | `ApartmentResponse` | ADMIN, MANAGER trong phạm vi được cấp quyền |
+| `DELETE /apartments/{id}` | — | `OperationResponse` | ADMIN, MANAGER trong phạm vi được cấp quyền |
+| `POST /residents` | `ResidentRequests.Upsert`: `userId`, `fullName`, `phone`, `email`, `identityNumber`, `dateOfBirth`, các trường liên hệ khẩn cấp | `ResidentResponses.Resident` (201) | ADMIN, MANAGER |
+| `GET /residents` | Query: `apartmentId`, `buildingId`, `name`, `page`, `size` | `PageResponse<ResidentResponses.Resident>` | ADMIN, MANAGER |
+| `GET /residents/me` | — | `ResidentResponses.Resident` | RESIDENT |
+| `PUT /residents/me` | `ResidentRequests.Upsert`: `fullName` và các trường hồ sơ/liên hệ không bắt buộc | `ResidentResponses.Resident` | RESIDENT |
+| `GET /residents/{id}` | — | `ResidentResponses.Resident` | ADMIN, MANAGER trong phạm vi; Resident chỉ xem hồ sơ của mình |
+| `PUT /residents/{id}` | `ResidentRequests.Upsert`: `userId`, `fullName`, `phone`, `email`, `identityNumber`, `dateOfBirth`, các trường liên hệ khẩn cấp | `ResidentResponses.Resident` | ADMIN, MANAGER trong phạm vi; Resident chỉ sửa hồ sơ của mình |
+| `DELETE /residents/{id}` | — | `OperationResponse` | ADMIN, MANAGER trong phạm vi được cấp quyền |
+| `POST /residents/{id}/apartments` | `ResidentRequests.LinkToApartment`: `apartmentId`, `relationship`, `primary`, `startDate` | `ResidentResponses.ApartmentResidency` (201) | ADMIN, MANAGER |
+| `PATCH /apartment-residencies/{linkId}/end` | `ResidentRequests.EndResidency`: `endDate` | `ResidentResponses.ApartmentResidency` | ADMIN, MANAGER |
+
+#### `POST /invitations`
+
+Trường request: `apartmentId`, `relationship`, `primary`, `expiresAt`.
+Response fields: `id`, `code`, `apartmentId`, `relationship`, `primary`, `expiresAt`.
+
+Request:
+
+```json
+{
+  "apartmentId": "7ddf17ad-9a57-4e1a-8861-3bcbe781a222",
+  "relationship": "OWNER",
+  "primary": true,
+  "expiresAt": "2026-12-31T23:59:59+07:00"
+}
+```
+
+Response:
+
+```json
+{
+  "code": 201,
+  "data": {
+    "id": "9d11f3ed-cfd0-4200-b756-486fb2f037fd",
+    "code": "INV-EXAMPLE-2026",
+    "apartmentId": "7ddf17ad-9a57-4e1a-8861-3bcbe781a222",
+    "relationship": "OWNER",
+    "primary": true,
+    "expiresAt": "2026-12-31T23:59:59+07:00"
+  }
+}
+```
+
+#### `POST /buildings` and `PUT /buildings/{id}`
+
+Request fields: `name`, `address`, `description`, `managerId`. Response
+fields: `id`, `name`, `address`, `description`, `managerId`, `managerName`,
+`createdAt`, `updatedAt`.
+
+```json
+{
+  "name": "Blue Moon Tower",
+  "address": "1 Example Street, Ho Chi Minh City",
+  "description": "Residential building",
+  "managerId": "da29a980-bbaf-4f5e-9541-cc94127e45a8"
+}
+```
+
+```json
+{
+  "code": 201,
+  "data": {
+    "id": "8a93fe1c-9f57-48c5-a7f7-9e116cf14492",
+    "name": "Blue Moon Tower",
+    "address": "1 Example Street, Ho Chi Minh City",
+    "description": "Residential building",
+    "managerId": "da29a980-bbaf-4f5e-9541-cc94127e45a8",
+    "managerName": "Tran Thi Binh",
+    "createdAt": "2026-12-17T10:30:00+07:00",
+    "updatedAt": "2026-12-17T10:30:00+07:00"
+  }
+}
+```
+
+#### `POST /apartments` and `PUT /apartments/{id}`
+
+Request fields: `buildingId`, `apartmentNumber`, `floorNumber`, `areaSqm`,
+`status`, `description`. Response fields: `id`, `buildingId`,
+`buildingName`, `apartmentNumber`, `floorNumber`, `areaSqm`, `status`,
+`description`, `createdAt`, `updatedAt`.
+
+```json
+{
+  "buildingId": "8a93fe1c-9f57-48c5-a7f7-9e116cf14492",
+  "apartmentNumber": "A-1201",
+  "floorNumber": 12,
+  "areaSqm": 75.5,
+  "status": "OCCUPIED",
+  "description": "Two-bedroom apartment"
+}
+```
+
+```json
+{
+  "code": 201,
+  "data": {
+    "id": "7ddf17ad-9a57-4e1a-8861-3bcbe781a222",
+    "buildingId": "8a93fe1c-9f57-48c5-a7f7-9e116cf14492",
+    "buildingName": "Blue Moon Tower",
+    "apartmentNumber": "A-1201",
+    "floorNumber": 12,
+    "areaSqm": 75.5,
+    "status": "OCCUPIED",
+    "description": "Two-bedroom apartment",
+    "createdAt": "2026-12-17T10:30:00+07:00",
+    "updatedAt": "2026-12-17T10:30:00+07:00"
+  }
+}
+```
+
+### Khoản phí và chỉ số tiện ích
+
+| Phương thức và đường dẫn | Request | Dữ liệu response | Quyền truy cập |
+| --- | --- | --- | --- |
+| `POST /fee-categories` | `FeeRequests.CreateCategory`: `name`, `calculationMethod`, `description` không bắt buộc | `FeeResponses.Category` (201) | ADMIN, MANAGER |
+| `GET /fee-categories` | Query: `search`, `active` | Danh sách `FeeResponses.Category` | ADMIN, MANAGER |
+| `GET /fee-categories/{id}` | — | `FeeResponses.Category` | ADMIN, MANAGER |
+| `PUT /fee-categories/{id}` | `FeeRequests.UpdateCategory` | `FeeResponses.Category` | ADMIN, MANAGER |
+| `DELETE /fee-categories/{id}` | — | `OperationResponse` | ADMIN, MANAGER |
+| `POST /fee-categories/{id}/rates` | `FeeRequests.CreateRate`: `amount`, `effectiveFrom`, `effectiveTo` không bắt buộc | `FeeResponses.Rate` (201) | ADMIN, MANAGER |
+| `GET /fee-rates` | Query: `feeCategoryId`, `effectiveOn`, `currentOnly` | Danh sách `FeeResponses.Rate` | ADMIN, MANAGER |
+| `POST /utility-readings` | `UtilityReadingRequests.Create`: `apartmentId`, `feeCategoryId`, `billingPeriod`, `previousReading`, `currentReading`, `readingDate` | `UtilityReadingResponse` (201) | ADMIN, MANAGER scoped |
+| `GET /utility-readings` | Query: required `apartmentId`, `billingPeriod` | List of `UtilityReadingResponse` | ADMIN, MANAGER scoped |
+| `GET /utility-readings/{id}` | — | `UtilityReadingResponse` | ADMIN, MANAGER scoped |
+| `PUT /utility-readings/{id}` | `UtilityReadingRequests.Update` | `UtilityReadingResponse` | ADMIN, MANAGER scoped |
+
+#### `POST /fee-categories` and `PUT /fee-categories/{id}`
+
+Request fields: `name`, `description`, `calculationMethod`, `unit`,
+`active`. Response fields: `id`, `name`, `description`,
+`calculationMethod`, `unit`, `active`, `createdAt`, `updatedAt`.
+
+```json
+{
+  "name": "Electricity",
+  "description": "Monthly electricity consumption",
+  "calculationMethod": "METERED",
+  "unit": "kWh",
+  "active": true
+}
+```
+
+```json
+{
+  "code": 201,
+  "data": {
+    "id": "c11348f8-e32f-4c42-93eb-74f3cb45f902",
+    "name": "Electricity",
+    "description": "Monthly electricity consumption",
+    "calculationMethod": "METERED",
+    "unit": "kWh",
+    "active": true,
+    "createdAt": "2026-12-17T10:30:00+07:00",
+    "updatedAt": "2026-12-17T10:30:00+07:00"
+  }
+}
+```
+
+#### `POST /fee-categories/{id}/rates`
+
+Request fields: `unitPrice`, `effectiveFrom`, optional `effectiveTo`.
+Response is a rate object with `id`, `feeCategoryId`, `unitPrice`,
+`effectiveFrom`, and `effectiveTo`.
+
+```json
+{
+  "unitPrice": 3500.00,
+  "effectiveFrom": "2026-01-01",
+  "effectiveTo": null
+}
+```
+
+```json
+{
+  "code": 201,
+  "data": {
+    "id": "8c4ab0b8-4cdf-4d94-935e-e93f80e13331",
+    "feeCategoryId": "c11348f8-e32f-4c42-93eb-74f3cb45f902",
+    "unitPrice": 3500.00,
+    "effectiveFrom": "2026-01-01",
+    "effectiveTo": null
+  }
+}
+```
+
+#### `POST /utility-readings` and `PUT /utility-readings/{id}`
+
+Request fields: `apartmentId`, `feeCategoryId`, `billingPeriod`,
+`previousReading`, `currentReading`, `notes`. Response adds `id`,
+`consumption`, `recordedBy`, and `recordedAt`.
+
+```json
+{
+  "apartmentId": "7ddf17ad-9a57-4e1a-8861-3bcbe781a222",
+  "feeCategoryId": "c11348f8-e32f-4c42-93eb-74f3cb45f902",
+  "billingPeriod": "2026-12-01",
+  "previousReading": 1200.0,
+  "currentReading": 1342.5,
+  "notes": "December meter reading"
+}
+```
+
+```json
+{
+  "code": 201,
+  "data": {
+    "id": "d3d4a738-9cd4-49ed-a914-6a2b291e1402",
+    "apartmentId": "7ddf17ad-9a57-4e1a-8861-3bcbe781a222",
+    "feeCategoryId": "c11348f8-e32f-4c42-93eb-74f3cb45f902",
+    "billingPeriod": "2026-12-01",
+    "previousReading": 1200.0,
+    "currentReading": 1342.5,
+    "consumption": 142.5,
+    "recordedBy": "da29a980-bbaf-4f5e-9541-cc94127e45a8",
+    "recordedAt": "2026-12-17T10:30:00+07:00",
+    "notes": "December meter reading"
+  }
+}
+```
+
+### Hóa đơn và thanh toán
+
+Hóa đơn được lập cho căn hộ/hộ gia đình, không phải cho từng cư dân.
+Cư dân có thể thanh toán nhiều lần; số tiền mỗi lần không vượt quá số dư
+còn lại. Yêu cầu thanh toán thủ công phải đính kèm bằng chứng và chỉ
+Manager duyệt mới làm giảm số dư hóa đơn.
+
+| Phương thức và đường dẫn | Request | Dữ liệu response | Quyền truy cập |
+| --- | --- | --- | --- |
+| `POST /invoices` | `InvoiceRequests.Generate`: `apartmentId`, `billingPeriod` | `InvoiceResponses.Invoice` (201) | ADMIN, MANAGER trong phạm vi được cấp quyền |
+| `POST /invoices/generate` | `InvoiceRequests.Generate`: `apartmentId` hoặc `buildingId`, và `billingPeriod` | Một hóa đơn hoặc `InvoiceResponses.GenerationResult` (201) | ADMIN, MANAGER trong phạm vi được cấp quyền |
+| `GET /invoices` | Bộ lọc query: `buildingId`, `apartmentId`, `billingPeriod`, `status`, bắt buộc `page`, `size` | `PageResponse<InvoiceResponses.Invoice>` | ADMIN, MANAGER trong phạm vi; Resident chỉ xem dữ liệu của mình |
+| `GET /invoices/{id}` | — | `InvoiceResponses.Invoice` | Đã đăng nhập, trong phạm vi được cấp quyền |
+| `POST /invoices/{id}/issue` | — | `InvoiceResponses.Invoice` | ADMIN, MANAGER trong phạm vi được cấp quyền |
+| `PATCH /invoices/{id}/adjust` | `InvoiceRequests.Adjustment`: thông tin/lý do điều chỉnh | `InvoiceResponses.Invoice` | ADMIN, MANAGER trong phạm vi được cấp quyền |
+| `GET /payments` | Bộ lọc query: `invoiceId`, `status`, bắt buộc `page`, `size` | `PageResponse<PaymentResponses.Payment>` | ADMIN, MANAGER trong phạm vi được cấp quyền |
+| `GET /payments/my-history` | Query: `page`, `size` (mặc định 0, 20) | `PageResponse<PaymentResponses.Payment>` | RESIDENT |
+| `GET /payments/{id}` | — | `PaymentResponses.Payment` | Đã đăng nhập, trong phạm vi được cấp quyền |
+| `POST /payments/checkout-session` | `PaymentRequests.CreateCheckoutSession`: `invoiceId`, `amount` | `PaymentResponses.CheckoutSession` (201) | RESIDENT, hóa đơn của mình |
+| `POST /payments/manual` | `PaymentRequests.SubmitManualPayment`: `invoiceId`, `amount`, `proofAttachmentId`, `notes` không bắt buộc | `PaymentResponses.Payment` (201) | RESIDENT; cần tải bằng chứng lên trước |
+| `POST /payments/{id}/approve` | — | `PaymentResponses.Payment` | ADMIN, MANAGER trong phạm vi được cấp quyền |
+| `POST /payments/{id}/reject` | `PaymentRequests.RejectManualPayment`: `reason` | `PaymentResponses.Payment` | ADMIN, MANAGER trong phạm vi được cấp quyền |
+| `POST /payments/proof` | Multipart form: trường tệp `file` | `PaymentResponses.Attachment` (201) | RESIDENT |
+| `GET /payments/proof/{id}` | — | `PaymentResponses.Attachment` | Đã đăng nhập, trong phạm vi được cấp quyền |
+| `GET /payments/proof/{id}/content` | — | Metadata tệp và nội dung tệp Base64 trong JSON `data` | Đã đăng nhập, trong phạm vi được cấp quyền |
+| `DELETE /payments/proof/{id}` | — | `OperationResponse` | RESIDENT, bằng chứng của mình chưa được gắn vào thanh toán |
+| `POST /payments/stripe/webhook` | Raw body sự kiện Stripe và header `Stripe-Signature` (không dùng request DTO/envelope JSON thông thường) | `StripeWebhookResponse` | Xác thực chữ ký Stripe |
+
+#### `POST /invoices` and `POST /invoices/generate`
+
+Request fields: exactly one of `apartmentId` or `buildingId`, and
+`billingPeriod` (first day of the month). Both return an invoice or a
+generation result inside the common envelope.
+
+```json
+{
+  "apartmentId": "7ddf17ad-9a57-4e1a-8861-3bcbe781a222",
+  "buildingId": null,
+  "billingPeriod": "2026-12-01"
+}
+```
+
+```json
+{
+  "code": 201,
+  "data": {
+    "id": "874fdd62-16dc-41ed-87d2-32c30fe3dbaa",
+    "apartmentId": "7ddf17ad-9a57-4e1a-8861-3bcbe781a222",
+    "billingPeriod": "2026-12-01",
+    "status": "DRAFT",
+    "totalAmount": 498750.00,
+    "paidAmount": 0.00,
+    "remainingAmount": 498750.00,
+    "items": []
+  }
+}
+```
+
+#### `POST /payments/checkout-session`
+
+Request fields: `invoiceId`, `amount`. Response contains payment and
+provider checkout session details, including its redirect URL.
+
+```json
+{
+  "invoiceId": "874fdd62-16dc-41ed-87d2-32c30fe3dbaa",
+  "amount": 200000.00
+}
+```
+
+```json
+{
+  "code": 201,
+  "data": {
+    "paymentId": "35c10d4d-3879-41fc-93a4-18562209cf49",
+    "checkoutUrl": "https://checkout.stripe.com/example",
+    "expiresAt": "2026-12-17T11:30:00+07:00"
+  }
+}
+```
+
+#### `POST /payments/manual`
+
+Request fields: `invoiceId`, `amount`, `proofAttachmentId`, optional
+`notes`. Upload proof using `POST /payments/proof` first. Response is a
+pending payment; the invoice balance changes only after Manager approval.
+
+```json
+{
+  "invoiceId": "874fdd62-16dc-41ed-87d2-32c30fe3dbaa",
+  "amount": 100000.00,
+  "proofAttachmentId": "923ef493-a81a-4168-bb2b-23d878fe7555",
+  "notes": "Bank transfer"
+}
+```
+
+```json
+{
+  "code": 201,
+  "data": {
+    "id": "4a22e870-cfb0-42ea-9c29-af979134b75c",
+    "invoiceId": "874fdd62-16dc-41ed-87d2-32c30fe3dbaa",
+    "amount": 100000.00,
+    "currency": "VND",
+    "status": "PENDING",
+    "method": "MANUAL",
+    "proof": {
+      "id": "923ef493-a81a-4168-bb2b-23d878fe7555",
+      "fileName": "transfer-receipt.jpg",
+      "mimeType": "image/jpeg",
+      "sizeBytes": 183244,
+      "uploadedBy": "a8b735a5-f121-4db5-90be-11a8a6f2094e",
+      "uploadedAt": "2026-12-17T10:28:00+07:00"
+    },
+    "providerTransactionId": null,
+    "paidAt": null,
+    "confirmedBy": null,
+    "createdAt": "2026-12-17T10:30:00+07:00"
+  }
+}
+```
+
+### Công nợ, thông báo, bảo trì, báo cáo, dashboard và nhật ký kiểm toán
+
+| Phương thức và đường dẫn | Request | Dữ liệu response | Quyền truy cập |
+| --- | --- | --- | --- |
+| `GET /debts` | Bộ lọc query: `buildingId`, `apartmentId`, `status`, bắt buộc `page`, `size` | `PageResponse<DebtResponses.Debt>` | ADMIN, MANAGER trong phạm vi được cấp quyền |
+| `GET /debts/summary` | Query: `buildingId`, `apartmentId` không bắt buộc | `DebtResponses.Summary` | ADMIN, MANAGER trong phạm vi được cấp quyền |
+| `POST /notifications` | `NotificationRequests.Create`: `recipientUserIds`, `title`, `message`, `type` | `NotificationResponse` (201) | ADMIN, MANAGER |
+| `GET /notifications` | Query: `page`, `size` (mặc định 0, 20) | `PageResponse<NotificationResponse>` | Đã đăng nhập, chỉ xem thông báo của mình |
+| `POST /notifications/{id}/read` | — | `NotificationResponse` | Đã đăng nhập, thông báo của mình |
+| `POST /maintenance-requests` | `MaintenanceRequests.Create`: `apartmentId`, `title`, `description`, `priority` | `MaintenanceResponse` (201) | RESIDENT, own apartment |
+| `GET /maintenance-requests` | Bộ lọc query: `status`, `priority`, `buildingId`, `apartmentId`, bắt buộc `page`, `size` | `PageResponse<MaintenanceResponse>` | ADMIN, MANAGER trong phạm vi; Resident chỉ xem yêu cầu của mình |
+| `GET /maintenance-requests/{id}` | — | `MaintenanceResponse` | Đã đăng nhập, trong phạm vi được cấp quyền |
+| `PATCH /maintenance-requests/{id}` | `MaintenanceRequests.Update`: các trường cần cập nhật như `status`, `priority`, `managerNote` | `MaintenanceResponse` | ADMIN, MANAGER trong phạm vi được cấp quyền |
+| `GET /reports/revenue` | Query: `from`, `to`; Manager cần gửi thêm `buildingId` | `ReportResponses.CsvExport` bên trong API envelope | ADMIN, MANAGER trong phạm vi được cấp quyền |
+| `GET /reports/collection` | Query: `from`, `to`; Manager cần gửi thêm `buildingId` | `ReportResponses.CsvExport` bên trong API envelope | ADMIN, MANAGER trong phạm vi được cấp quyền |
+| `GET /reports/debts` | Query: `asOfDate`; Manager cần gửi thêm `buildingId` | `ReportResponses.CsvExport` bên trong API envelope | ADMIN, MANAGER trong phạm vi được cấp quyền |
+| `GET /dashboard/manager` | — | `DashboardResponses.Manager` | ADMIN, MANAGER scoped |
+| `GET /dashboard/resident` | — | `DashboardResponses.Resident` | RESIDENT |
+| `GET /audit-logs` | Bộ lọc query: `entityType`, `entityId`, `userId`, `page`, `size` | `PageResponse<AuditLogResponse>` | ADMIN; MANAGER trong phạm vi được cấp quyền |
+
+Nội dung báo cáo CSV được trả trong dữ liệu `CsvExport`, nằm bên trong
+API envelope chuẩn. Tải bằng chứng lên bằng `multipart/form-data`; các
+request body còn lại dùng `application/json`. Quy tắc bắt buộc, độ dài,
+phạm vi và định dạng của từng trường được khai báo bằng validation
+annotation trong request DTO; lỗi được trả qua error envelope chung.

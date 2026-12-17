@@ -1,18 +1,20 @@
 package com.ducvm.backend.service;
 
-import com.ducvm.backend.entity.User;
+import com.ducvm.backend.dto.request.AuthRequests;
+import com.ducvm.backend.dto.response.AuthResponses;
+import com.ducvm.backend.dto.response.OperationResponse;
 import java.util.UUID;
 
 public interface AuthenticationService {
-    User registerResident(String email, String password, String invitationCode);
+    AuthResponses.CurrentUser registerResident(AuthRequests.RegisterResident request);
 
-    User authenticate(String email, String password);
+    AuthResponses.Token authenticate(String email, String password);
 
-    String refreshAccessToken(String refreshToken);
+    AuthResponses.Token refreshAccessToken(String refreshToken);
 
-    void revokeRefreshToken(String refreshToken);
+    OperationResponse revokeRefreshToken(String refreshToken);
 
-    User getCurrentUser(UUID userId);
+    AuthResponses.CurrentUser getCurrentUser(UUID userId);
 
-    void changePassword(UUID userId, String currentPassword, String newPassword);
+    OperationResponse changePassword(UUID userId, String currentPassword, String newPassword);
 }

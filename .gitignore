@@ -161,3 +161,4 @@ vite.config.ts.timestamp-*
 .idea
 build
 bin
+.vscode

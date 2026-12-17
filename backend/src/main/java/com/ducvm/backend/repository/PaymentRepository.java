@@ -10,10 +10,37 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface PaymentRepository extends JpaRepository<Payment, UUID> {
+    @Query("""
+        select payment from Payment payment
+        where (:invoiceId is null or payment.invoice.id = :invoiceId)
+          and (:status is null or payment.status = :status)
+          and (:managerId is null or payment.invoice.apartment.building.manager.id = :managerId)
+        order by payment.createdAt desc
+        """)
+    Page<Payment> searchPayments(
+        @Param("invoiceId") UUID invoiceId,
+        @Param("status") String status,
+        @Param("managerId") UUID managerId,
+        Pageable pageable
+    );
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select payment from Payment payment where payment.id = :paymentId")
+    Optional<Payment> findByIdForUpdate(@Param("paymentId") UUID paymentId);
+
+    @Query("select coalesce(sum(payment.amount), 0) from Payment payment "
+        + "where payment.invoice.id = :invoiceId and payment.status in :statuses "
+        + "and (:excludedPaymentId is null or payment.id <> :excludedPaymentId)")
+    BigDecimal sumReservedAmount(
+        @Param("invoiceId") UUID invoiceId,
+        @Param("statuses") Collection<String> statuses,
+        @Param("excludedPaymentId") UUID excludedPaymentId
+    );
     Page<Payment> findByInvoice_Id(UUID invoiceId, Pageable pageable);
 
     List<Payment> findByInvoice_IdOrderByCreatedAtDesc(UUID invoiceId);
@@ -21,6 +48,8 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
     List<Payment> findByInvoice_IdAndStatusIn(UUID invoiceId, Collection<String> statuses);
 
     Optional<Payment> findByProviderTransactionId(String providerTransactionId);
+
+    Optional<Payment> findByProofAttachment_Id(UUID attachmentId);
 
     Optional<Payment> findByStripeCheckoutSessionId(String sessionId);
 

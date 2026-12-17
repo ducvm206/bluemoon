@@ -10,5 +10,11 @@ public interface ApartmentResidentRepository extends JpaRepository<ApartmentResi
 
     List<ApartmentResident> findByResident_IdAndEndDateIsNull(UUID residentId);
 
+    List<ApartmentResident> findByResident_IdOrderByStartDateDesc(UUID residentId);
+
     boolean existsByApartment_IdAndResident_IdAndEndDateIsNull(UUID apartmentId, UUID residentId);
+
+    boolean existsByApartment_IdAndResident_User_IdAndEndDateIsNull(UUID apartmentId, UUID userId);
+
+    boolean existsByApartment_IdAndPrimaryTrueAndEndDateIsNull(UUID apartmentId);
 }

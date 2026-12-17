@@ -1,19 +1,23 @@
 package com.ducvm.backend.service;
 
 import com.ducvm.backend.entity.Building;
+import com.ducvm.backend.dto.response.BuildingResponse;
+import com.ducvm.backend.dto.response.OperationResponse;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 public interface BuildingService {
-    Building createBuilding(Building building);
+    BuildingResponse createBuilding(Building building);
 
-    Optional<Building> findBuilding(UUID buildingId);
+    Optional<BuildingResponse> findBuilding(UUID buildingId);
 
-    Page<Building> findBuildings(Pageable pageable);
+    Page<BuildingResponse> findBuildings(Pageable pageable);
 
-    Building updateBuilding(UUID buildingId, Building changes);
+    Page<BuildingResponse> findBuildingsForManager(UUID managerId, Pageable pageable);
 
-    void deleteBuilding(UUID buildingId);
+    BuildingResponse updateBuilding(UUID buildingId, Building changes);
+
+    OperationResponse deleteBuilding(UUID buildingId);
 }

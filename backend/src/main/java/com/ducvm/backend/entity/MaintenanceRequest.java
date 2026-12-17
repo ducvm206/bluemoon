@@ -1,5 +1,8 @@
 package com.ducvm.backend.entity;
 
+import com.ducvm.backend.enums.MaintenanceStatus;
+
+
 import jakarta.persistence.*;
 import java.time.OffsetDateTime;
 import lombok.Getter;
@@ -35,7 +38,7 @@ public class MaintenanceRequest extends BaseUuidEntity {
     private String priority = "MEDIUM";
 
     @Column(name = "status", nullable = false, length = 20)
-    private String status = "SUBMITTED";
+    private String status = MaintenanceStatus.SUBMITTED.getValue();
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "assigned_to")

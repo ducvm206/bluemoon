@@ -1,4 +1,7 @@
 package com.ducvm.backend.util;
 
-public class Constant {
+public final class Constant {
+    public static final String CURRENCY_VND = "VND";
+
+    private Constant() {}
 }

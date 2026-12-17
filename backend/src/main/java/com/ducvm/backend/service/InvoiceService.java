@@ -1,6 +1,8 @@
 package com.ducvm.backend.service;
 
 import com.ducvm.backend.entity.Invoice;
+import com.ducvm.backend.dto.response.InvoiceResponses;
+import com.ducvm.backend.dto.request.InvoiceRequests;
 import com.ducvm.backend.enums.InvoiceStatus;
 import java.time.LocalDate;
 import java.util.Optional;
@@ -9,15 +11,22 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 public interface InvoiceService {
-    Invoice generateInvoice(UUID apartmentId, LocalDate billingPeriod, UUID createdBy);
+    InvoiceResponses.Invoice generateInvoice(UUID apartmentId, LocalDate billingPeriod, UUID createdBy);
 
-    int generateInvoicesForBuilding(UUID buildingId, LocalDate billingPeriod, UUID createdBy);
+    InvoiceResponses.GenerationResult generateInvoicesForBuilding(UUID buildingId, LocalDate billingPeriod, UUID createdBy);
 
-    Optional<Invoice> findInvoice(UUID invoiceId);
+    Optional<InvoiceResponses.Invoice> findInvoice(UUID invoiceId);
 
-    Page<Invoice> findInvoices(UUID apartmentId, InvoiceStatus status, Pageable pageable);
+    Optional<InvoiceResponses.Invoice> findInvoiceForUser(UUID invoiceId, UUID userId);
 
-    Invoice issueInvoice(UUID invoiceId);
+    Page<InvoiceResponses.Invoice> findInvoices(
+        InvoiceRequests.Search search,
+        UUID managerUserId,
+        UUID residentUserId,
+        Pageable pageable
+    );
 
-    Invoice adjustInvoice(UUID invoiceId, Invoice changes, UUID adjustedBy);
+    InvoiceResponses.Invoice issueInvoice(UUID invoiceId);
+
+    InvoiceResponses.Invoice adjustInvoice(UUID invoiceId, InvoiceRequests.Adjustment changes, UUID adjustedBy);
 }

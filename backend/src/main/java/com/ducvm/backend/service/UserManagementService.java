@@ -1,6 +1,8 @@
 package com.ducvm.backend.service;
 
 import com.ducvm.backend.entity.User;
+import com.ducvm.backend.dto.response.UserResponse;
+import com.ducvm.backend.dto.response.OperationResponse;
 import com.ducvm.backend.enums.RoleName;
 import com.ducvm.backend.enums.UserStatus;
 import java.util.Optional;
@@ -9,15 +11,15 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 public interface UserManagementService {
-    User createUser(User user, RoleName role);
+    UserResponse createUser(User user, RoleName role);
 
-    Optional<User> findUser(UUID userId);
+    Optional<UserResponse> findUser(UUID userId);
 
-    Page<User> findUsers(Pageable pageable);
+    Page<UserResponse> findUsers(Pageable pageable);
 
-    User updateUser(UUID userId, User changes);
+    UserResponse updateUser(UUID userId, User changes);
 
-    User setUserStatus(UUID userId, UserStatus status);
+    UserResponse setUserStatus(UUID userId, UserStatus status);
 
-    void deleteUser(UUID userId);
+    OperationResponse deleteUser(UUID userId);
 }
