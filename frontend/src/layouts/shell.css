@@ -1,0 +1,134 @@
+.sidebar {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: white;
+  border-right: 1px solid var(--color-line);
+  width: 246px;
+  z-index: 30;
+  padding: 23px 14px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  gap: 5px;
+}
+.sidebar a,
+.sidebar > div:last-child button {
+  display: flex;
+  color: #51617b;
+  font-weight: 650;
+  font-size: 14px;
+  align-items: center;
+  gap: 13px;
+  padding: 11px 15px;
+  border-radius: 10px;
+  width: 100%;
+}
+.sidebar :is(a, button) svg {
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.8;
+}
+.sidebar nav {
+  margin-bottom: 18px;
+}
+.sidebar :is(a, button):hover {
+  background: #f6f8fd;
+}
+.sidebar a.active {
+  color: #1b4bc2;
+  background: #ebf1ff;
+  font-weight: 800;
+}
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #e5edff;
+  color: #214aaf;
+  border-radius: 100%;
+  width: 39px;
+  height: 39px;
+  font-size: 14px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.home-panel {
+  background:
+    radial-gradient(
+      circle at 94% 110%,
+      transparent 27%,
+      #fff2 27.3%,
+      transparent 27.6%,
+      transparent 34%,
+      #fff2 34.3%,
+      transparent 34.6%
+    ),
+    linear-gradient(120deg, #14368e, #3369ee);
+  border-radius: 16px;
+  color: white;
+  padding: 24px;
+  min-height: 160px;
+}
+@media (max-width: 1023px) {
+  .sidebar:not(.expanded) {
+    display: none;
+  }
+}
+@media (max-height: 920px) {
+  .sidebar {
+    padding-block: 15px;
+  }
+  .sidebar a,
+  .sidebar > div:last-child button {
+    padding-block: 8px;
+  }
+  .sidebar nav {
+    margin-bottom: 8px;
+  }
+  .sidebar > div:last-child {
+    padding-top: 12px;
+  }
+}
+
+.sidebar .brand {
+  font-size: 23px;
+  color: #182951;
+}
+.sidebar .brand svg {
+  color: var(--color-primary);
+  width: 36px;
+  height: 36px;
+}
+.sidebar > div:first-child {
+  padding-bottom: 12px;
+}
+.nav-group {
+  padding: 14px 15px 6px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  color: #74819a;
+  font-weight: 800;
+}
+.sidebar a.active {
+  background: var(--color-primary);
+  color: white;
+  box-shadow: 0 4px 9px #214ee425;
+}
+.sidebar nav a {
+  padding-block: 9px;
+}
+@media (max-height: 900px) {
+  .sidebar nav a {
+    padding-block: 6px;
+  }
+  .nav-group {
+    padding-block: 8px 4px;
+  }
+  .sidebar nav > div {
+    margin-bottom: 2px;
+  }
+}
