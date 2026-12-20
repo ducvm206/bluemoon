@@ -75,6 +75,7 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
                   select apartmentResident.id from ApartmentResident apartmentResident
                   where apartmentResident.apartment = payment.invoice.apartment
                     and apartmentResident.resident.user.id = :residentUserId
+                    and apartmentResident.endDate is null
               )
             order by payment.createdAt desc
             """,
@@ -84,6 +85,7 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
                   select apartmentResident.id from ApartmentResident apartmentResident
                   where apartmentResident.apartment = payment.invoice.apartment
                     and apartmentResident.resident.user.id = :residentUserId
+                    and apartmentResident.endDate is null
               )
             """
     )

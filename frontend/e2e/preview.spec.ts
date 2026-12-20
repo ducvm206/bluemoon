@@ -5,6 +5,16 @@ for (const [role, urls] of [
     'Ban quản lý',
     [
       '/manage/buildings',
+      '/manage/dashboard',
+      '/manage/fees',
+      '/manage/readings',
+      '/manage/invoices',
+      '/manage/invoices/new',
+      '/manage/invoices/inv',
+      '/manage/payments',
+      '/manage/payments/pay',
+      '/manage/debts',
+      '/manage/reports',
       '/manage/apartments',
       '/manage/residents',
       '/manage/maintenance',
@@ -12,7 +22,23 @@ for (const [role, urls] of [
       '/account',
     ],
   ],
-  ['Cư dân', ['/me/apartment', '/me/maintenance', '/notifications', '/me/profile']],
+  [
+    'Cư dân',
+    [
+      '/me/apartment',
+      '/me/dashboard',
+      '/me/invoices',
+      '/me/invoices/inv',
+      '/me/invoices/inv/pay',
+      '/me/payments',
+      '/me/payments/pay',
+      '/payments/success',
+      '/payments/cancel',
+      '/me/maintenance',
+      '/notifications',
+      '/me/profile',
+    ],
+  ],
 ] as const) {
   test('Preview · ' + role, async ({ page }) => {
     const errors: string[] = []
@@ -37,34 +63,20 @@ for (const [role, urls] of [
         path,
       ).toBeTruthy()
     }
-    for (const name of [
-      'Tổng quan',
-      'Loại phí',
-      'Chỉ số điện nước',
-      'Hóa đơn',
-      'Thanh toán',
-      'Công nợ',
-      'Báo cáo',
-    ]) {
-      await expect(page.locator('nav').getByRole('link', { name, exact: true })).toHaveCount(0)
-    }
-    for (const path of [
-      '/manage/dashboard',
-      '/manage/fees',
-      '/manage/readings',
-      '/manage/invoices',
-      '/manage/payments',
-      '/manage/debts',
-      '/manage/reports',
-      '/me/dashboard',
-      '/me/invoices/inv',
-      '/me/invoices/inv/pay',
-      '/me/payments',
-      '/payments/success',
-      '/payments/cancel',
-    ]) {
-      await page.goto(path)
-      await expect(page.getByRole('heading', { name: '404', exact: true })).toBeVisible()
+    if (role === 'Cư dân') await page.getByRole('button', { name: 'Menu' }).click()
+    await expect(page.locator('nav').getByRole('link', { name: 'Tổng quan' })).toBeVisible()
+    if (role === 'Ban quản lý') {
+      await page.goto('/manage/reports')
+      await page.getByLabel('Tòa nhà').selectOption('b')
+      await expect(page.getByRole('table')).toContainText('200000')
+      await page.getByLabel('Báo cáo').selectOption('collection')
+      await expect(page.getByRole('table')).toContainText('300000')
+      await page.getByLabel('Báo cáo').selectOption('debts')
+      await page.getByLabel('Đến ngày').fill('2099-12-31')
+      await expect(page.getByRole('table')).toContainText('300000')
+      const download = page.waitForEvent('download')
+      await page.getByRole('button', { name: 'Tải CSV' }).click()
+      expect((await download).suggestedFilename()).toBe('debts.csv')
     }
     if (role !== 'Quản trị viên') {
       await page.goto('/admin/users')

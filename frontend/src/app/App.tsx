@@ -1,3 +1,9 @@
+import { LayoutDashboard, Tags, Gauge, Receipt, Wallet, ChartColumn, Landmark } from 'lucide-react'
+import { Dashboard } from '@/pages/Dashboard'
+import { Fees, Readings } from '@/pages/manager/Fees'
+import { Reports } from '@/pages/manager/Reports'
+import { Invoices, Generate, Detail } from '@/features/invoices/Invoices'
+import { Payments, PaymentDetail, Pay } from '@/features/payments/Payments'
 import { useEffect, useState, lazy, Suspense, type ReactNode } from 'react'
 import {
   Link,
@@ -37,14 +43,24 @@ import { Buildings, Apartments, Residents, MyApartment } from '@/pages/manager/P
 const Access = lazy(() => import('@/pages/auth/Access').then((m) => ({ default: m.Access })))
 const common = [['Thông báo', '/notifications', Bell]] as const
 const management = [
+  ['Tổng quan', '/manage/dashboard', LayoutDashboard],
   ['Tòa nhà', '/manage/buildings', Building2],
   ['Căn hộ', '/manage/apartments', DoorOpen],
   ['Cư dân', '/manage/residents', Users],
+  ['Loại phí', '/manage/fees', Tags],
+  ['Chỉ số điện nước', '/manage/readings', Gauge],
+  ['Hóa đơn', '/manage/invoices', Receipt],
+  ['Thanh toán', '/manage/payments', Wallet],
+  ['Công nợ', '/manage/debts', Landmark],
+  ['Báo cáo', '/manage/reports', ChartColumn],
   ['Sửa chữa', '/manage/maintenance', Wrench],
   ...common,
   ['Nhật ký', '/manage/audit-logs', History],
 ] as const
 const resident = [
+  ['Tổng quan', '/me/dashboard', LayoutDashboard],
+  ['Hóa đơn', '/me/invoices', Receipt],
+  ['Thanh toán', '/me/payments', Wallet],
   ['Căn hộ của tôi', '/me/apartment', Home],
   ['Sửa chữa', '/me/maintenance', Wrench],
   ...common,
@@ -60,6 +76,7 @@ function Layout({ leave }: { leave: () => void }) {
         ? [...management, ['Tài khoản', '/admin/users', KeyRound] as const]
         : management
   const groups: Record<string, string> = {
+    '/manage/fees': 'Tài chính',
     '/manage/buildings': 'Quản lý',
     '/manage/maintenance': 'Vận hành',
   }
@@ -216,6 +233,16 @@ function Protected() {
             <Route path="admin/users/:id" element={<UserDetail />} />
           </Route>
           <Route element={<Guard allow={['MANAGER', 'ADMIN']} />}>
+            <Route path="manage/dashboard" element={<Dashboard />} />
+            <Route path="manage/fees" element={<Fees />} />
+            <Route path="manage/readings" element={<Readings />} />
+            <Route path="manage/reports" element={<Reports />} />
+            <Route path="manage/debts" element={<Invoices key="debts" debts />} />
+            <Route path="manage/invoices" element={<Invoices />} />
+            <Route path="manage/invoices/new" element={<Generate />} />
+            <Route path="manage/invoices/:id" element={<Detail />} />
+            <Route path="manage/payments" element={<Payments />} />
+            <Route path="manage/payments/:id" element={<PaymentDetail />} />
             <Route path="manage/audit-logs" element={<Audit />} />
             <Route path="manage/maintenance" element={<Maintenance />} />
 
@@ -224,6 +251,14 @@ function Protected() {
             <Route path="manage/residents" element={<Residents />} />
           </Route>
           <Route element={<Guard allow={['RESIDENT']} />}>
+            <Route path="me/dashboard" element={<Dashboard />} />
+            <Route path="me/invoices" element={<Invoices />} />
+            <Route path="me/invoices/:id" element={<Detail />} />
+            <Route path="me/invoices/:id/pay" element={<Pay />} />
+            <Route path="me/payments" element={<Payments />} />
+            <Route path="me/payments/:id" element={<PaymentDetail />} />
+            <Route path="payments/success" element={<PaymentDetail callback />} />
+            <Route path="payments/cancel" element={<PaymentDetail callback />} />
             <Route path="me/profile" element={account} />
             <Route path="me/maintenance" element={<Maintenance />} />
 

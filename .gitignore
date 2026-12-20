@@ -162,3 +162,10 @@ vite.config.ts.timestamp-*
 build
 bin
 .vscode
+
+# Local PostgreSQL clusters, credential files, backups and test uploads
+/.bluemoon/
+/.env
+/.env.local
+/backend/uploads/
+*.dpapi

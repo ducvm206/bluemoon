@@ -124,6 +124,7 @@ export function SaveForm<T = unknown>({
   transform,
   onClose,
   onSuccess,
+  disabled = false,
   submit = 'Lưu thay đổi',
 }: {
   title: string
@@ -134,6 +135,7 @@ export function SaveForm<T = unknown>({
   onClose: () => void
   onSuccess?: (value: T) => void
   submit?: string
+  disabled?: boolean
 }) {
   const save = useSave<T>((value) => {
     onClose()
@@ -141,6 +143,7 @@ export function SaveForm<T = unknown>({
   })
   function send(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (disabled || save.isPending) return
     const values = valuesOf(e.currentTarget)
     save.mutate({
       path,
@@ -172,7 +175,7 @@ export function SaveForm<T = unknown>({
           </Button>
           <Button
             type="submit"
-            disabled={save.isPending}
+            disabled={disabled || save.isPending}
             variant={method === 'DELETE' ? 'danger' : 'default'}
           >
             {save.isPending && <LoaderCircle className="animate-spin" />}

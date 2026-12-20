@@ -52,8 +52,8 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID> {
         where (:apartmentId is null or invoice.apartment.id = :apartmentId)
           and (:buildingId is null or invoice.apartment.building.id = :buildingId)
           and (:status is null or invoice.status = :status)
-          and (:fromPeriod is null or invoice.billingPeriod >= :fromPeriod)
-          and (:toPeriod is null or invoice.billingPeriod <= :toPeriod)
+          and (cast(:fromPeriod as LocalDate) is null or invoice.billingPeriod >= :fromPeriod)
+          and (cast(:toPeriod as LocalDate) is null or invoice.billingPeriod <= :toPeriod)
           and (:managerId is null or invoice.apartment.building.manager.id = :managerId)
           and (:residentUserId is null or exists (
               select link.id from ApartmentResident link

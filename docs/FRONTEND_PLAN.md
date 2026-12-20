@@ -6,9 +6,9 @@
 
 Kế hoạch dựa trên `README(1).md` ở thư mục làm việc, [README của repo](../README.md) và mã nguồn tại `2d197a8`. Dùng mục 16 của README trong repo cho các quyết định nghiệp vụ và mục 14 cho nghiệm thu. Kế hoạch này phân công riêng cho **2 người code frontend**, thay cho cách chia 6 thành viên ở mục 10 của README. Các mã UC theo mục 4 của `Bluemoon 1.md`. Khi ví dụ API khác mã Java, [bảng API dành cho frontend](FRONTEND_API.md) ghi cách gọi theo mã hiện có.
 
-**Tiến độ triển khai.** Nhánh hiện tại chỉ giữ phần của **Người A** theo yêu cầu chia việc cho 2 người. Có nền tảng giao diện, tài khoản và phân quyền, tòa nhà, căn hộ, cư dân, thông báo, sửa chữa và nhật ký. Đã gỡ mã nguồn, route, menu, dữ liệu demo và kiểm thử nghiệp vụ của Người B. Sau đăng nhập, Admin vào tài khoản, Manager vào tòa nhà, Resident vào căn hộ của mình. Phí, chỉ số, hóa đơn, thanh toán, công nợ, báo cáo và dashboard để Người B triển khai theo các mục bên dưới. Các kết quả kiểm thử tài chính của bản trước không được xem là tính năng của bản A hiện tại.
+**Tiến độ triển khai.** Đã ghép giao diện phần B vào phần A. Hai dashboard là trang đầu sau đăng nhập. Demo chỉ đọc dùng A101 ở bước đã duyệt 200.000 đ. Các ô nghiệm thu vẫn cần kiểm tra với backend.
 
-Người A tiếp tục rà soát các chức năng hiện có. Người B triển khai các module của mình trên nền tảng chung. Không cần khởi tạo lại ứng dụng hoặc viết lại các chức năng đã có. Các ô bên dưới dùng để xác nhận từng phần sau khi người phụ trách rà soát và người còn lại review. Kiểm thử tự động đã chạy không thay thế nghiệm thu nghiệp vụ. Do chưa có tên và lịch làm việc cụ thể, tài liệu dùng Người A và Người B, các mốc thể hiện thứ tự phụ thuộc.
+Người A tiếp tục rà soát các chức năng hiện có. Người B kiểm tra các module tài chính trên nền tảng chung. Không cần khởi tạo lại ứng dụng hoặc viết lại các chức năng đã có. Các ô bên dưới dùng để xác nhận từng phần sau khi người phụ trách rà soát và người còn lại review. Kiểm thử tự động đã chạy không thay thế nghiệm thu nghiệp vụ. Do chưa có tên và lịch làm việc cụ thể, tài liệu dùng Người A và Người B, các mốc thể hiện thứ tự phụ thuộc.
 
 ## 1. Thứ tự triển khai
 
@@ -42,7 +42,7 @@ Người B tập trung phần tính phí, thanh toán và đối soát có nhi�
 - [ ] **Người B** chuẩn bị dữ liệu mẫu và số liệu đối soát A101 ở mục 5, xây dựng ba báo cáo CSV.
 - [ ] **Cả hai** chạy lại frontend demo, frontend kết nối API, lint, typecheck, test và build. Ghi nhận chức năng có sẵn, lỗi thực tế và phần còn bị chặn.
 
-Backend dùng [Gradle và Java 17](../backend/build.gradle). Cần PostgreSQL thử nghiệm có schema, cấu hình kết nối, `JWT_SECRET` ở backend và tài khoản Admin ban đầu. [schema.sql](../schema.sql) tạo ba vai trò nhưng chưa tạo người dùng. Kiểm tra cổng, [CORS và URL trả về](../backend/src/main/resources/application.properties) trước khi tích hợp. Hướng dẫn FastAPI ở mục 9.3 đã cũ. Trước M4, Người B phối hợp người phụ trách backend để kiểm tra khóa Stripe thử nghiệm và webhook. Khóa bí mật chỉ đặt ở backend.
+Backend dùng [Gradle và Java 17](../backend/build.gradle). Trên Windows, làm theo [mục 9 của README](../README.md#9-chạy-dự-án-local). Setup khởi tạo PostgreSQL mới bằng [schema.sql](../schema.sql) và [seed.sql](../database/seed.sql), tạo JWT secret và giữ nguyên dữ liệu có sẵn. Stripe là tùy chọn. Khóa bí mật chỉ đặt ở backend.
 
 Nhánh `feature/frontend-setup` là mốc bàn giao phần A. Mã tài chính của B chưa có trong mốc này. Sau khi ghép mốc này vào nhánh tích hợp của nhóm, hai người tạo nhánh theo từng nhóm chức năng. Người A review PR của B và Người B review PR của A. Không chia theo vai trò Manager/Resident vì hai vai trò dùng chung nhiều kiểu dữ liệu, màn hình và luồng hóa đơn.
 
@@ -95,7 +95,7 @@ Các URL `/manage/*` dùng chung cho Admin và Manager, `/me/*` dành cho Reside
 | B2 · Người B · khi đổi giá | [Dịch vụ phí](../backend/src/main/java/com/ducvm/backend/service/impl/FeeManagementServiceImpl.java) từ chối khoảng giá chồng nhau. Chưa có API đóng giá vô thời hạn | Dùng khoảng có ngày kết thúc trong demo. Đề nghị hỗ trợ đóng giá cũ khi thêm giá mới. Kiểm thử giá cũ vẫn giữ trên hóa đơn đã lập |
 | B3 · Người B · trước khi nghiệm thu UC-07 | [Tìm công nợ](../backend/src/main/java/com/ducvm/backend/dto/request/DebtRequests.java) chưa có kỳ. [Báo cáo nợ](../backend/src/main/java/com/ducvm/backend/service/impl/ReportServiceImpl.java#L67) lấy nợ hiện còn với hạn trả đến ngày chọn | Bổ sung cùng bộ lọc kỳ cho danh sách và tổng. Tạm ghi rõ phạm vi hiện tại. Không tính tổng toàn bộ bằng một trang hoặc diễn giải CSV là số dư lịch sử |
 | B4 · Người B · trước demo thanh toán | [Số dư hiển thị](../backend/src/main/java/com/ducvm/backend/service/impl/InvoiceServiceImpl.java) chỉ trừ khoản thành công. [Giới hạn tạo giao dịch](../backend/src/main/java/com/ducvm/backend/service/impl/PaymentServiceImpl.java#L40) còn trừ các khoản đang chờ | Đề nghị trả thêm số có thể thanh toán. Hiện xử lý 409 bằng cách tải lại hóa đơn và mở lịch sử. Rời Checkout qua trang hủy có thể vẫn còn khoản chờ |
-| B5 · Người B và Người A · trước khi bàn giao | [Lịch sử thanh toán](../backend/src/main/java/com/ducvm/backend/repository/PaymentRepository.java#L73) xét cả liên kết đã kết thúc, trong khi xem chi tiết cần liên kết đang hoạt động | Thống nhất phạm vi sau khi chuyển căn và kiểm thử bằng hai hộ. Backend cần giới hạn dữ liệu theo quy tắc đã chốt, kể cả khi gọi trực tiếp |
+| B5 · A và B | Lịch sử và chi tiết giao dịch theo liên kết đang hoạt động | Đã sửa truy vấn danh sách và đếm. FinancePostgresTests kiểm tra sau khi kết thúc liên kết. |
 | B6 · Người A · chức năng mở rộng của màn hình | Chưa có danh sách người cùng căn cho Resident, API gửi thẳng theo tòa, thống kê đã đọc của người nhận hoặc danh sách nhân sự cho Manager | Chỉ hiện dữ liệu được cấp. Gửi cho danh sách người nhận đã chọn. Cho Manager tự nhận sửa chữa trước. Bổ sung API đúng phạm vi để hoàn thiện các thao tác nhóm |
 | B7 · Người B phối hợp Người A · khi phát hành | Truy vấn hóa đơn có thể trả nháp cho Resident. Dịch vụ phát hành và thanh toán chưa tự gửi thông báo theo UC-04/06 | Gắn nhãn nháp, khóa thanh toán và thống nhất việc ẩn nháp ở backend. Dùng chức năng gửi thủ công đến khi backend phát thông báo từ sự kiện nghiệp vụ |
 
@@ -132,3 +132,21 @@ Cột cuối dùng để kiểm thử giới hạn của backend. API hóa đơn
 - [ ] **13 · Người A** Cư dân gửi yêu cầu, Manager cập nhật, cư dân thấy kết quả. Tài khoản khác không xem được yêu cầu đó.
 
 **Điều kiện bàn giao từng phần.** Có trạng thái đang tải, trống, thành công, lỗi và cách thử lại phù hợp. Mỗi chức năng có test luồng đúng và ít nhất một lỗi. Kiểm tra thêm đổi mật khẩu, nhiều yêu cầu cùng hết phiên, thông báo đã đọc và phạm vi nhật ký. Chạy lint, kiểm tra kiểu, test và build. Ghi cách thử, ảnh giao diện và phần còn phụ thuộc backend trong PR. Người phụ trách chạy kiểm thử và người còn lại review. Người A ghi kết quả ca 01–03 và 13, Người B ghi kết quả ca 04–12. Mỗi ca ghi đạt, chưa đạt hoặc bị chặn kèm bằng chứng và người xử lý tiếp. Theo quy ước repo, dùng nhánh `feature/*`, review theo cặp và đưa PR vào `develop` khi nhóm có nhánh này.
+
+### Kết quả kiểm tra tích hợp phần B
+
+Đã chạy Chrome với Vite, Spring Boot và PostgreSQL 19 riêng, khởi tạo từ schema.sql. JDBC dùng cấu hình truy vấn mặc định. Kiểm thử hồi quy ở backend/src/test/java/com/ducvm/backend/FinancePostgresTests.java dùng transaction được rollback, chỉ giả lập StripeGateway. Chạy Gradle test với database thử đã có schema và cấu hình JWT như khi chạy backend.
+
+| Ca | Kết quả | Bằng chứng |
+| --- | --- | --- |
+| 04 | Đạt phần B | Tạo ba phí, giá chồng trả 409, chỉ số giảm trả 400, ghi trùng trả 409. |
+| 05 | Đạt | Thiếu chỉ số và lập trùng trả 409. Lập theo tòa bỏ qua A101 đã lập, tạo được B101. Khóa sửa chỉ số sau khi lập. |
+| 06 | Đạt | Điện tháng 12 giá 3.000 đ, tháng 1 giá 4.000 đ. A101 vẫn 500.000 đ, B101 kỳ mới 550.000 đ. |
+| 07 | Chặn tích hợp Stripe | Chưa cấu hình khóa Stripe, Checkout trả 503. Mô phỏng sự kiện thành công qua StripeGateway, chưa thử chữ ký và dịch vụ Stripe thật. |
+| 08 | Đạt các luồng chính | Tải và xem PNG, dùng lại trả 409, quản lý khác tòa duyệt trả 403. Duyệt đúng tòa trả 200. |
+| 09 | Một phần | Vượt hạn mức trả 409. Gửi cùng sự kiện mô phỏng hai lần chỉ lưu một bản ghi. Cần thử nhấn lặp và tải lại với Stripe test. |
+| 10 | Một phần | Từ chối thiếu lý do trả 400, có lý do trả 200 và không giảm nợ. Chưa thử hủy tại Stripe. |
+| 11 | Một phần | Chờ duyệt vẫn nợ 500.000 đ, duyệt 200.000 đ còn 300.000 đ. Hai dashboard và tổng công nợ khớp. Tất toán bằng sự kiện mô phỏng trên hóa đơn thử độc lập. |
+| 12 | Đạt các luồng chính | Đối chiếu ba CSV từ API. Nợ A101 hiện khi chọn hạn 04/01/2027. Manager thiếu tòa trả 400, khác tòa trả 403, Admin được xem tổng hợp. |
+
+Người B và người phụ trách backend tiếp tục ca 07, 09–11 với Stripe test. Người A review kết quả.

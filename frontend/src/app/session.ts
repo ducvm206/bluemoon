@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { CurrentUser, Role } from '@/types'
 export const landingPath = (role: Role) =>
-  role === 'ADMIN' ? '/admin/users' : role === 'RESIDENT' ? '/me/apartment' : '/manage/buildings'
+  role === 'RESIDENT' ? '/me/dashboard' : '/manage/dashboard'
 export const Session = createContext<CurrentUser | null>(null)
 export function useUser() {
   const user = useContext(Session)

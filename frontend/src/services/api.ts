@@ -32,6 +32,17 @@ export class ApiError extends Error {
   }
 }
 const errorMessages: Record<string, string> = {
+  'Stripe Checkout is not configured':
+    'Máy chủ chưa cấu hình Stripe. Bạn có thể chọn chuyển khoản thủ công.',
+  'Stripe requires a whole number of VND': 'Stripe chỉ nhận số tiền nguyên VND.',
+  "Payment exceeds the invoice's remaining balance":
+    'Số tiền vượt hạn mức còn lại sau khi trừ cả các giao dịch đang chờ.',
+  'Payment proof is already attached to a payment': 'Chứng từ đã gắn với giao dịch khác.',
+  'An invoice already exists for this apartment and period': 'Căn hộ đã có hóa đơn trong kỳ này.',
+  'A utility reading cannot be changed after invoice generation':
+    'Không thể sửa chỉ số sau khi lập hóa đơn.',
+  'A utility reading already exists for this period': 'Đã ghi chỉ số cho kỳ này.',
+  'The rate date range overlaps an existing rate': 'Khoảng thời gian trùng với đơn giá đã lưu.',
   'Email or password is incorrect': 'Email hoặc mật khẩu chưa đúng, hoặc tài khoản đã bị khóa.',
   'Invitation code is invalid or expired': 'Mã mời không hợp lệ hoặc đã hết hạn.',
   'An account with this email already exists': 'Email này đã có tài khoản.',

@@ -2,17 +2,17 @@
 
 [Quay lại kế hoạch triển khai](FRONTEND_PLAN.md) · Hợp đồng backend tại mã nguồn `2d197a8`.
 
-Tài liệu chia API theo **Người A** và **Người B**, khớp mục 2–3 của kế hoạch. Nhánh hiện tại chỉ giữ code phần A. Các API phần B có sẵn ở backend, frontend sẽ được Người B triển khai sau. Các dòng API mô tả khả năng của backend, không có nghĩa mọi endpoint đã có nút thao tác trong giao diện.
+Tài liệu chia API theo **Người A** và **Người B**, khớp mục 2–3 của kế hoạch. Đã tích hợp giao diện A và B. Các dòng API mô tả khả năng của backend, không có nghĩa mọi endpoint đã có nút thao tác trong giao diện.
 
 | Người phụ trách | Nhóm API | Trạng thái frontend |
 | --- | --- | --- |
 | Người A | Xác thực, tài khoản, tòa nhà, căn hộ, cư dân, mã mời, thông báo, sửa chữa và nhật ký | Có code, tiếp tục review và nghiệm thu. Kết thúc cư trú còn phụ thuộc B1 trong kế hoạch |
-| Người B | Loại phí, đơn giá, chỉ số, hóa đơn, thanh toán, công nợ, báo cáo và cả hai dashboard | Chưa có trong bản frontend hiện tại |
+| Người B | Loại phí, đơn giá, chỉ số, hóa đơn, thanh toán, công nợ, báo cáo và cả hai dashboard | Đã có giao diện và demo chỉ đọc |
 | Người A giữ đầu mối, Người B sử dụng | API client, token, lỗi, phân trang, kiểu dùng chung và bộ chọn tòa/căn | Có nền tảng chung. Thay đổi file chung cần phối hợp theo kế hoạch |
 
 **Người A/B** là người code frontend. Cột **Quyền** dùng tên vai trò **Admin**, **Manager**, **Resident** trong ứng dụng. **Cả ba** yêu cầu đăng nhập. Quyền backend quyết định khả năng truy cập, không phụ thuộc người code.
 
-Đường dẫn API dưới đây tính từ `/api/v1`. Frontend hiện dùng `VITE_API_BASE_URL=http://localhost:8081/api/v1` trong [cấu hình mẫu](../frontend/.env.example). Chạy `npm run dev` để kết nối backend, `npm run demo` để xem dữ liệu mẫu chỉ đọc của phần A. Xem [hướng dẫn chạy](../frontend/README.md).
+Đường dẫn API dưới đây tính từ `/api/v1`. Frontend hiện dùng `VITE_API_BASE_URL=http://localhost:8081/api/v1` trong [cấu hình mẫu](../frontend/.env.example). Chạy `npm run dev` để kết nối backend, `npm run demo` để xem dữ liệu mẫu chỉ đọc của cả hai phần. Xem [hướng dẫn chạy](../frontend/README.md).
 
 Manager bị giới hạn theo tòa được giao ở các tài nguyên có phạm vi tòa. Resident chỉ truy cập tài nguyên được liên kết hoặc thuộc về mình. Đối chiếu [controller](../backend/src/main/java/com/ducvm/backend/controller), [DTO đầu vào](../backend/src/main/java/com/ducvm/backend/dto/request), [DTO đầu ra](../backend/src/main/java/com/ducvm/backend/dto/response) và [enum](../backend/src/main/java/com/ducvm/backend/enums).
 
@@ -105,11 +105,11 @@ Các giới hạn cần theo dõi của A gồm B1 về `linkId`, B6 về ngư�
 
 ## 3. Người B · Tính phí, thu tiền và đối soát
 
-Các nhóm dưới đây là đầu việc tiếp theo của Người B. Route, menu, component và dữ liệu demo phần B đã được gỡ khỏi bản A, các URL giao diện này hiện trả 404. Người B sẽ bổ sung theo kế hoạch, gồm cả màn hình quản lý lẫn cư dân.
+Các trang quản lý và cư dân đã được nối vào menu và kiểm tra quyền theo vai trò.
 
 ### 3.1. Loại phí, đơn giá và chỉ số · M2
 
-Các trang dự kiến gồm `/manage/fees`, lịch sử đơn giá và `/manage/readings`. File phụ trách theo kế hoạch là `pages/manager/Fees.tsx`.
+Các trang gồm `/manage/fees`, lịch sử đơn giá và `/manage/readings`. File phụ trách theo kế hoạch là `pages/manager/Fees.tsx`.
 
 | Phương thức và đường dẫn | Quyền | Dữ liệu và hành vi |
 | --- | --- | --- |
@@ -129,7 +129,7 @@ Các trang dự kiến gồm `/manage/fees`, lịch sử đơn giá và `/manage
 
 ### 3.2. Hóa đơn và dashboard · M3–M5
 
-Các trang dự kiến gồm `/manage/invoices`, `/manage/invoices/new`, chi tiết hóa đơn, `/me/invoices`, `/manage/dashboard` và `/me/dashboard`. File phụ trách là `features/invoices/` và `pages/Dashboard.tsx`.
+Các trang gồm `/manage/invoices`, `/manage/invoices/new`, chi tiết hóa đơn, `/me/invoices`, `/manage/dashboard` và `/me/dashboard`. File phụ trách là `features/invoices/` và `pages/Dashboard.tsx`.
 
 | Phương thức và đường dẫn | Quyền | Dữ liệu và hành vi |
 | --- | --- | --- |
@@ -146,7 +146,7 @@ Các trang dự kiến gồm `/manage/invoices`, `/manage/invoices/new`, chi ti�
 
 ### 3.3. Thanh toán · M4
 
-Các trang dự kiến gồm `/me/invoices/:id/pay`, `/me/payments`, `/manage/payments`, `/payments/success` và `/payments/cancel`. File phụ trách là `features/payments/`. Webhook thuộc backend, Người B phối hợp kiểm thử tích hợp với người phụ trách backend.
+Các trang gồm `/me/invoices/:id/pay`, `/me/payments`, `/manage/payments`, `/payments/success` và `/payments/cancel`. File phụ trách là `features/payments/`. Webhook thuộc backend, Người B phối hợp kiểm thử tích hợp với người phụ trách backend.
 
 | Phương thức và đường dẫn | Quyền | Dữ liệu và hành vi |
 | --- | --- | --- |
@@ -172,7 +172,7 @@ Các trang dự kiến gồm `/me/invoices/:id/pay`, `/me/payments`, `/manage/pa
 
 ### 3.4. Công nợ và báo cáo · M3–M5
 
-Các trang dự kiến gồm `/manage/debts` và `/manage/reports`. Dùng chung kiểu hóa đơn với module hóa đơn. File phụ trách là `features/invoices/` và `pages/manager/Reports.tsx`.
+Các trang gồm `/manage/debts` và `/manage/reports`. Dùng chung kiểu hóa đơn với module hóa đơn. File phụ trách là `features/invoices/` và `pages/manager/Reports.tsx`.
 
 | Phương thức và đường dẫn | Quyền | Dữ liệu và hành vi |
 | --- | --- | --- |

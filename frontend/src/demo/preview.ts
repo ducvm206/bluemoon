@@ -49,11 +49,53 @@ const notices = [
     createdAt: now,
   },
 ]
+const month = now.slice(0, 7) + '-01'
+const fees = ['Quản lý', 'Phí cố định', 'Điện'].map((name, n) => ({
+  id: 'f' + n,
+  name,
+  unit: ['m²', 'căn', 'kWh'][n],
+  calculationMethod: n === 2 ? 'PER_UNIT' : 'FIXED',
+  active: true,
+}))
+const items = fees.map((f, n) => {
+  const quantity = [60, 1, 50][n],
+    unitPrice = [5000, 50000, 3000][n]
+  return { id: f.id, description: f.name, quantity, unitPrice, amount: quantity * unitPrice }
+})
+const invoice = {
+  id: 'inv',
+  buildingId: 'b',
+  apartmentId: 'u0',
+  apartmentNumber: 'A101',
+  billingPeriod: month,
+  issueDate: month,
+  dueDate: month.slice(0, 8) + '28',
+  subtotal: 500000,
+  discountAmount: 0,
+  totalAmount: 500000,
+  paidAmount: 200000,
+  remainingAmount: 300000,
+  status: 'PARTIALLY_PAID',
+  items,
+}
+const payment = {
+  id: 'pay',
+  invoiceId: 'inv',
+  amount: 200000,
+  method: 'MANUAL',
+  status: 'SUCCEEDED',
+  createdAt: now,
+  paidAt: now,
+}
 const lists: Record<string, Record<string, unknown>[]> = {
   '/admin/users': people,
   '/buildings': [building],
   '/apartments': rooms,
   '/residents': [profile],
+  '/invoices': [invoice],
+  '/debts': [invoice],
+  '/payments': [payment],
+  '/payments/my-history': [payment],
   '/notifications': notices,
   '/maintenance-requests': [
     {
@@ -88,13 +130,85 @@ export function preview(path: string, method: string, role?: Role): unknown {
   if (url === '/auth/me') return who
   if (url.startsWith('/admin/users/')) return people.find((u) => u.id === url.split('/').pop())
   if (url === '/residents/me') return profile
+
+  if (url === '/dashboard/manager')
+    return {
+      apartmentCount: rooms.length,
+      occupiedApartmentCount: rooms.filter((r) => r.status === 'OCCUPIED').length,
+      residentCount: 1,
+      monthlyRevenue: 200000,
+      totalOutstanding: 300000,
+      unpaidInvoiceCount: 1,
+      monthlyCollectionRate: 40,
+    }
+  if (url === '/dashboard/resident')
+    return {
+      apartments: rooms.slice(0, 1),
+      currentInvoices: [invoice],
+      totalDue: 300000,
+      unreadNotificationCount: notices.filter((n) => !n.read).length,
+    }
+  if (url === '/fee-categories') return fees
+  if (url === '/fee-rates')
+    return items
+      .filter((i) => i.id === q.get('feeCategoryId'))
+      .map((i) => ({ ...i, effectiveFrom: month, effectiveTo: month.slice(0, 8) + '28' }))
+  if (url === '/utility-readings')
+    return q.get('apartmentId') === 'u0' && q.get('billingPeriod') === month
+      ? [
+          {
+            id: 'read',
+            feeCategoryId: 'f2',
+            previousReading: 100,
+            currentReading: 150,
+            consumption: 50,
+            recordedAt: now,
+          },
+        ]
+      : []
+  if (url === '/invoices/inv') return invoice
+  if (url === '/payments/pay') return payment
+  const match = !q.get('apartmentId') || q.get('apartmentId') === 'u0'
+  if (url === '/debts/summary')
+    return { outstandingInvoiceCount: match ? 1 : 0, totalOutstanding: match ? 300000 : 0 }
+  if (url.startsWith('/reports/')) {
+    const [heads, row, day] = url.endsWith('revenue')
+      ? [
+          'payment_id,invoice_id,building_id,apartment,paid_at,amount,currency',
+          'pay,inv,b,A101,' + now + ',200000,VND',
+          now.slice(0, 10),
+        ]
+      : url.endsWith('debts')
+        ? [
+            'invoice_id,apartment,remaining_amount,due_date',
+            'inv,A101,300000,' + invoice.dueDate,
+            invoice.dueDate,
+          ]
+        : [
+            'invoice_id,apartment,total_amount,paid_amount,remaining_amount,status',
+            'inv,A101,500000,200000,300000,PARTIALLY_PAID',
+            month,
+          ]
+    return {
+      fileName: url.split('/')[2] + '.csv',
+      contentType: 'text/csv',
+      content:
+        heads +
+        ((q.get('from') || '') <= day && day <= (q.get('to') || q.get('asOfDate') || '')
+          ? '\n' + row
+          : ''),
+    }
+  }
   if (!lists[url]) throw new ApiError(404, 'Không có dữ liệu mẫu cho trang này.')
   const rows = (
     url === '/apartments' && role === 'RESIDENT' ? rooms.slice(0, 1) : lists[url]
-  ).filter((record: Record<string, unknown>) =>
-    ['status', 'apartmentId', 'entityId', 'entityType', 'userId'].every(
-      (k) => !q.get(k) || record[k] === q.get(k),
-    ),
+  ).filter(
+    (record: Record<string, unknown>) =>
+      (!q.get('fromPeriod') || month >= q.get('fromPeriod')!) &&
+      (!q.get('toPeriod') || month <= q.get('toPeriod')!) &&
+      ['invoiceId', 'status', 'apartmentId', 'entityId', 'entityType', 'userId'].every(
+        (k) => !q.get(k) || record[k] === q.get(k),
+      ),
   )
   const page = Number(q.get('page')),
     size = Number(q.get('size') || 20)
