@@ -1,4 +1,4 @@
--- Only run after schema.sql in a NEW, isolated development cluster.
+-- Run with psql -v ON_ERROR_STOP=1 -f database/seed.sql on a NEW development cluster.
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 INSERT INTO users(role_id,email,password_hash,full_name,status)
@@ -40,4 +40,6 @@ FROM invoices i JOIN apartments a ON a.id=i.apartment_id CROSS JOIN fee_categori
 JOIN fee_rates r ON r.fee_category_id=f.id
 LEFT JOIN utility_readings u ON u.apartment_id=i.apartment_id AND u.billing_period=i.billing_period AND u.fee_category_id=f.id
 CROSS JOIN LATERAL (SELECT CASE f.unit WHEN 'm²' THEN a.area_sqm WHEN 'kWh' THEN u.consumption ELSE 1 END AS quantity) q;
+-- Add the other homes after billing so only A101 and B101 have initial invoices.
+\ir seed-residents.sql
 COMMIT;

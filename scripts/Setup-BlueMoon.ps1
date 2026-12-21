@@ -1,4 +1,4 @@
-param([switch]$Stripe)
+param([switch]$Stripe, [switch]$AddResidents)
 . "$PSScriptRoot\BlueMoon.Common.ps1"
 
 function Initialize-LocalDatabase {
@@ -6,7 +6,7 @@ function Initialize-LocalDatabase {
         if (!(Test-Path "$db\PG_VERSION") -or !(Test-Path "$it\pw")) {
             throw "Thieu database hoac pw trong $it. Dung de tranh ghi de du lieu."
         }
-        Write-Host 'Giu nguyen database hien co. Khong chay schema/seed.'
+        Write-Host 'Giu nguyen database hien co. Khong chay lai schema va seed goc.'
         $folder = $it
     } else {
         # Publish only after SQL validation and a clean shutdown.
@@ -36,10 +36,13 @@ function Initialize-LocalDatabase {
         if ($fresh) {
             Write-Host 'Khoi tao bang va du lieu mau cho may moi.'
             Invoke-LocalSql $folder @('-f',"$root\schema.sql",'-f',"$root\database\seed.sql")
+        } elseif ($AddResidents) {
+            Write-Host 'Bo sung cu dan mau A102-A106 va B102-B106.'
+            Invoke-LocalSql $folder @('-f',"$root\database\seed-residents.sql")
         }
         $counts = Invoke-LocalSql $folder @('-Atc','select (select count(*) from users),(select count(*) from invoices),(select count(*) from payments)')
         Write-Host "Users | Invoices | Payments = $counts"
-        if ($fresh -and $counts -ne '5|2|0') { throw 'Du lieu mau khong day du.' }
+        if ($fresh -and $counts -ne '15|2|0') { throw 'Du lieu mau khong day du.' }
     } finally {
         & "$pg\pg_ctl.exe" -D "$folder\db" -m fast -w -t 240 stop
         if ($LASTEXITCODE) { throw "Khong the dung cluster trong $folder." }
