@@ -29,6 +29,25 @@ Trên bộ mẫu mới, mở [Blue Moon](http://127.0.0.1:5181), đăng nhập A
 
 Trang success và cancel kiểm tra qua API, không tự xác nhận tiền. Giữ cùng tab và tài khoản. Nếu mất ngữ cảnh, vào lịch sử thanh toán. Frontend kiểm tra lại có giới hạn khi PENDING. Trở về từ Checkout có thể vẫn giữ chỗ cho đến khi phiên hết hạn.
 
+## Thẻ Stripe giả lập
+
+Chỉ dùng [thẻ thử nghiệm của Stripe](https://docs.stripe.com/testing) trong sandbox. Tại Checkout, chọn thanh toán bằng thẻ, nhập hạn dùng trong tương lai (ví dụ `12/34`), CVC `123` và tên giả nếu được hỏi. Giữ các trường này hợp lệ kể cả khi thử lỗi hết hạn hoặc sai CVC. Số thẻ quyết định lỗi mô phỏng.
+
+| Tình huống | Số thẻ | Kết quả mong đợi |
+| --- | --- | --- |
+| Visa thành công | `4242 4242 4242 4242` | Thanh toán thành công |
+| Ngân hàng từ chối | `4000 0000 0000 0002` | `generic_decline` |
+| Không đủ tiền | `4000 0000 0000 9995` | `insufficient_funds` |
+| Thẻ hết hạn | `4000 0000 0000 0069` | `expired_card` |
+| Sai CVC | `4000 0000 0000 0127` | `incorrect_cvc` |
+| Xác thực 3D Secure | `4000 0000 0000 3220` | Thử lần lượt từ chối và hoàn tất xác thực trên màn hình mô phỏng. Chỉ lần hoàn tất mới được ghi nhận tiền. |
+
+### Đối chiếu kết quả
+
+- **Thẻ bị từ chối hoặc xác thực thất bại.** Checkout có thể hiển thị thông báo chung. Xem chi tiết lần thử trong Stripe Dashboard để đối chiếu mã lỗi. Giao dịch Blue Moon có thể vẫn là `PENDING` khi phiên cho phép thử lại. Công nợ phải giữ nguyên.
+- **Người dùng bỏ dở.** Trở về Blue Moon trước khi trả tiền. Kiểm tra công nợ không giảm. Khi backend nhận `checkout.session.expired` cho phiên đang chờ, giao dịch chuyển sang `FAILED` và giải phóng hạn mức.
+- **Thanh toán thành công.** Thử trả 200.000 đ trên hóa đơn còn nợ 500.000 đ, kiểm tra còn 300.000 đ và trạng thái `PARTIALLY_PAID`. Mở phiên mới trả nốt 300.000 đ, kiểm tra `PAID` và dư nợ 0 đ. Mỗi phiên thành công chỉ được trừ tiền một lần.
+
 ## Nếu đã trả nhưng vẫn PENDING
 
 1. Đừng thanh toán lại. Đối chiếu đúng sandbox, phiên Checkout và giao dịch nội bộ. Kiểm tra CLI còn chạy và backend lắng nghe cổng 8081.

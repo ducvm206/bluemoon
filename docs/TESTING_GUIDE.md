@@ -38,6 +38,23 @@ A101 ở tháng khởi tạo có phí quản lý 60 × 5.000, phí cố định 
 
 Dùng chứng từ giả PNG, JPEG, WebP hoặc PDF không rỗng, tối đa 10 MiB. Kiểm tra Manager B không thể duyệt khoản của A, không dùng lại chứng từ, từ chối cần lý do. Không có Stripe thì dùng một chứng từ mới để trả phần còn lại. Xem [Stripe](STRIPE_GUIDE.md) và [SQL đối chiếu](DATABASE_GUIDE.md).
 
+## Thẻ Stripe giả lập
+
+Chọn hóa đơn đã phát hành còn hạn mức thanh toán. Ghi lại số còn nợ trước khi thử.
+
+Chỉ dùng [thẻ thử nghiệm của Stripe](https://docs.stripe.com/testing) trong sandbox. Tại Checkout, chọn thanh toán bằng thẻ, nhập hạn dùng trong tương lai (ví dụ `12/34`), CVC `123` và tên giả nếu được hỏi. Giữ các trường này hợp lệ kể cả khi thử lỗi hết hạn hoặc sai CVC. Số thẻ quyết định lỗi mô phỏng.
+
+| Tình huống | Số thẻ | Kết quả mong đợi |
+| --- | --- | --- |
+| Visa thành công | `4242 4242 4242 4242` | Thanh toán thành công |
+| Ngân hàng từ chối | `4000 0000 0000 0002` | `generic_decline` |
+| Không đủ tiền | `4000 0000 0000 9995` | `insufficient_funds` |
+| Thẻ hết hạn | `4000 0000 0000 0069` | `expired_card` |
+| Sai CVC | `4000 0000 0000 0127` | `incorrect_cvc` |
+| Xác thực 3D Secure | `4000 0000 0000 3220` | Thử lần lượt từ chối và hoàn tất xác thực trên màn hình mô phỏng. Chỉ lần hoàn tất mới được ghi nhận tiền. |
+
+Thử các ca lỗi trước, sau đó đổi sang thẻ thành công ngay trong cùng phiên nếu Checkout cho phép. Sau mỗi lần bị từ chối, công nợ phải giữ nguyên. Sau khi webhook thành công, số nợ chỉ giảm một lần đúng bằng số tiền đã trả, kể cả khi tải lại trang. Xem [cách đối chiếu webhook](STRIPE_GUIDE.md#thẻ-stripe-giả-lập).
+
 ## Kiểm thử tự động
 
 Tại `frontend` sau Setup, chạy trong CMD:
