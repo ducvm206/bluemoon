@@ -54,6 +54,9 @@ public class PaymentServiceImpl implements PaymentService {
         UUID residentUserId,
         BigDecimal amount
     ) {
+        if (amount != null && amount.stripTrailingZeros().scale() > 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Stripe requires a whole number of VND");
+        }
         var invoice = invoiceRepository.findByIdForUpdate(invoiceId)
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Invoice was not found"));
         requireResidentOwnsInvoice(invoiceId, residentUserId);

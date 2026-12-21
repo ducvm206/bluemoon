@@ -31,6 +31,7 @@ public class RefreshToken extends BaseUuidEntity {
     private OffsetDateTime createdAt;
 
     @Column(name = "created_ip", columnDefinition = "inet")
+    @org.hibernate.annotations.ColumnTransformer(write = "cast(? as inet)")
     private String createdIp;
 
     @Column(name = "user_agent", columnDefinition = "text")

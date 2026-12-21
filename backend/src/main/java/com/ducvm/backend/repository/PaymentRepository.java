@@ -21,7 +21,7 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
         where (:invoiceId is null or payment.invoice.id = :invoiceId)
           and (:status is null or payment.status = :status)
           and (:managerId is null or payment.invoice.apartment.building.manager.id = :managerId)
-        order by payment.createdAt desc
+        order by payment.createdAt desc, payment.id
         """)
     Page<Payment> searchPayments(
         @Param("invoiceId") UUID invoiceId,
@@ -75,6 +75,7 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
                   select apartmentResident.id from ApartmentResident apartmentResident
                   where apartmentResident.apartment = payment.invoice.apartment
                     and apartmentResident.resident.user.id = :residentUserId
+                    and apartmentResident.endDate is null
               )
             order by payment.createdAt desc
             """,
@@ -84,6 +85,7 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
                   select apartmentResident.id from ApartmentResident apartmentResident
                   where apartmentResident.apartment = payment.invoice.apartment
                     and apartmentResident.resident.user.id = :residentUserId
+                    and apartmentResident.endDate is null
               )
             """
     )

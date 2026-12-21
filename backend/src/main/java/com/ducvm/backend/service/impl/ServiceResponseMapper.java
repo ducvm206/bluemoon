@@ -191,7 +191,8 @@ final class ServiceResponseMapper {
     static PaymentResponses.Payment toResponse(Payment payment) {
         var proof = payment.getProofAttachment();
         return new PaymentResponses.Payment(
-            payment.getId(), payment.getInvoice().getId(), payment.getAmount(), payment.getCurrency(),
+            payment.getId(), payment.getInvoice().getId(), payment.getInvoice().getApartment().getApartmentNumber(),
+            payment.getAmount(), payment.getCurrency(),
             enumValue(com.ducvm.backend.enums.PaymentMethod.class, payment.getMethod()),
             enumValue(com.ducvm.backend.enums.PaymentStatus.class, payment.getStatus()),
             proof == null ? null : new PaymentResponses.Attachment(

@@ -23,6 +23,7 @@ public final class PaymentResponses {
     public record Payment(
         @NotNull UUID id,
         @NotNull UUID invoiceId,
+        String apartmentNumber,
         @NotNull @DecimalMin("0.01") BigDecimal amount,
         @NotBlank @Pattern(regexp = Constant.CURRENCY_VND) String currency,
         @NotNull PaymentMethod method,

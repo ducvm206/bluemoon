@@ -31,7 +31,7 @@ public interface FeeRateRepository extends JpaRepository<FeeRate, UUID> {
     @Query("""
         select case when count(rate) > 0 then true else false end from FeeRate rate
         where rate.feeCategory.id = :categoryId
-          and (:newEnd is null or rate.effectiveFrom <= :newEnd)
+          and (cast(:newEnd as LocalDate) is null or rate.effectiveFrom <= :newEnd)
           and (rate.effectiveTo is null or rate.effectiveTo >= :newStart)
         """)
     boolean existsOverlappingRate(

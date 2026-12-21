@@ -43,6 +43,7 @@ public class AuditLog {
     private Map<String, Object> newValues;
 
     @Column(name = "ip_address", columnDefinition = "inet")
+    @org.hibernate.annotations.ColumnTransformer(write = "cast(? as inet)")
     private String ipAddress;
 
     @Column(name = "user_agent", columnDefinition = "text")

@@ -91,7 +91,7 @@ public class DashboardServiceImpl implements DashboardService {
         for (var link : links) {
             invoiceRepository.findByApartment_IdAndBillingPeriod(link.getApartment().getId(), currentPeriod)
                 .stream().findFirst().ifPresent(invoice -> currentInvoices.add(mapInvoice(invoice)));
-            for (var invoice : invoiceRepository.findOutstandingInvoices(null, link.getApartment().getId())) {
+            for (var invoice : invoiceRepository.findOutstandingInvoices(link.getApartment().getId(), null)) {
                 BigDecimal paid = paymentRepository.sumAmountByInvoiceAndStatus(invoice.getId(), PaymentStatus.SUCCEEDED.getValue());
                 totalDue = totalDue.add(invoice.getTotalAmount().subtract(paid == null ? BigDecimal.ZERO : paid));
             }

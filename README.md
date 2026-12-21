@@ -8,6 +8,10 @@
 
 </div>
 
+**Chạy nhanh trên Windows** · [Cài công cụ và xem tài khoản mẫu](#9-chạy-dự-án-local) → [Setup](Setup-BlueMoon.bat) → [Start](Start-BlueMoon.bat) → [Stop](Stop-BlueMoon.bat). Stripe là tùy chọn.
+
+**Tiếp tục với Codex trên máy khác** · Đọc [AGENTS.md](AGENTS.md), [ngữ cảnh dự án](docs/PROJECT_CONTEXT.md) và [nhật ký phát triển](docs/DEVELOPMENT_LOG.md). Khi chạy thử, xem [kiểm thử](docs/TESTING_GUIDE.md), [PostgreSQL và pgAdmin](docs/DATABASE_GUIDE.md) và [Stripe](docs/STRIPE_GUIDE.md).
+
 ---
 
 ## 📌 Mục lục
@@ -33,12 +37,12 @@
     - [6.3. Yêu cầu an toàn](#63-yêu-cầu-an-toàn)
     - [6.4. Biến môi trường Stripe](#64-biến-môi-trường-stripe)
   - [7. Backend API structure](#7-backend-api-structure)
-  - [8. Cấu trúc thư mục đề xuất](#8-cấu-trúc-thư-mục-đề-xuất)
+  - [8. Cấu trúc thư mục](#8-cấu-trúc-thư-mục)
   - [9. Chạy dự án local](#9-chạy-dự-án-local)
     - [9.1. Clone và cấu hình](#91-clone-và-cấu-hình)
-    - [9.2. Khởi động Database](#92-khởi-động-database)
-    - [9.3. Backend](#93-backend)
-    - [9.4. Frontend](#94-frontend)
+    - [9.2. Database và tài khoản mẫu](#92-database-và-tài-khoản-mẫu)
+    - [9.3. Backend và cấu hình cục bộ](#93-backend-và-cấu-hình-cục-bộ)
+    - [9.4. Frontend và kiểm tra trạng thái](#94-frontend-và-kiểm-tra-trạng-thái)
     - [9.5. Stripe webhook local](#95-stripe-webhook-local)
   - [10. Phân chia công việc cho 6 thành viên](#10-phân-chia-công-việc-cho-6-thành-viên)
     - [Nguyên tắc chia](#nguyên-tắc-chia)
@@ -85,15 +89,15 @@ rõ là yêu cầu kỹ thuật.
 | Server state      | TanStack Query                                                               |
 | Form & validation | React Hook Form + Zod                                                        |
 | Backend           | Java Spring Boot                                                             |
-| ORM               | SQLAlchemy 2.x                                                               |
-| Migration         | Alembic                                                                      |
+| ORM               | Spring Data JPA / Hibernate                                                               |
+| Schema            | schema.sql                                                                      |
 | Database          | PostgreSQL                                                                   |
 | Authentication    | JWT access token + refresh token, password hashing bằng Argon2 hoặc bcrypt |
 | Payment           | Stripe Checkout (sandbox/test mode trong giai đoạn phát triển)           |
-| API documentation | FastAPI OpenAPI/Swagger                                                      |
-| Testing           | Pytest; Vitest + React Testing Library                                       |
-| Local environment | Docker Compose                                                               |
-| Code quality      | Ruff, Black, Mypy; ESLint, Prettier                                          |
+| API documentation | docs/FRONTEND_API.md                                                      |
+| Testing           | JUnit, Vitest, React Testing Library, Playwright                                       |
+| Local environment | Windows BAT / PowerShell                                                               |
+| Code quality      | Java Compiler, JUnit, ESLint, Prettier                                       |
 
 **Nguyên tắc:** Frontend không truy cập Database trực tiếp. Mọi thao tác
 dữ liệu đi qua Backend API. Không lưu secret key trong frontend hoặc
@@ -373,10 +377,10 @@ hỗ trợ. Kiểm tra lại danh sách chính thức trước khi triển khai 
 
 ```env
 STRIPE_SECRET_KEY=sk_test_replace_me
-STRIPE_PUBLISHABLE_KEY=pk_test_replace_me
+STRIPE_SUCCESS_URL=http://127.0.0.1:5181/payments/success
 STRIPE_WEBHOOK_SECRET=whsec_replace_me
-STRIPE_CURRENCY=vnd
-FRONTEND_URL=http://localhost:5173
+STRIPE_CANCEL_URL=http://127.0.0.1:5181/payments/cancel
+CORS_ALLOWED_ORIGINS=http://127.0.0.1:5181
 ```
 
 Hệ thống dùng VND cho hóa đơn và thanh toán. Cấu hình Stripe Checkout
@@ -412,109 +416,122 @@ và response format thống nhất.
 Endpoint names có thể điều chỉnh khi code, nhưng phải cập nhật OpenAPI
 và tài liệu API trước khi tích hợp FE.
 
-## 8. Cấu trúc thư mục đề xuất
+## 8. Cấu trúc thư mục
 
 ```text
-blue-moon/
-├── frontend/
-│   ├── src/
-│   │   ├── app/
-│   │   ├── components/
-│   │   ├── layouts/
-│   │   ├── pages/
-│   │   │   ├── auth/
-│   │   │   ├── admin/
-│   │   │   ├── manager/
-│   │   │   └── resident/
-│   │   ├── features/
-│   │   ├── hooks/
-│   │   ├── lib/
-│   │   ├── services/
-│   │   ├── types/
-│   │   └── main.tsx
-│   ├── package.json
-│   └── .env.example
-├── backend/
-│   ├── app/
-│   │   ├── api/v1/endpoints/
-│   │   ├── core/
-│   │   ├── models/
-│   │   ├── schemas/
-│   │   ├── repositories/
-│   │   ├── services/
-│   │   ├── permissions/
-│   │   ├── integrations/stripe/
-│   │   ├── db/
-│   │   └── main.py
-│   ├── alembic/
-│   ├── tests/
-│   ├── pyproject.toml
-│   └── .env.example
-├── docs/
-│   ├── SRS/
-│   ├── API.md
-│   ├── DATABASE.md
-│   └── TEAM_TASKS.md
-├── docker-compose.yml
-├── .gitignore
-└── README.md
+bluemoon/
+├── Setup-BlueMoon.bat          Cài thư viện, tạo dữ liệu lần đầu, build JAR
+├── Start-BlueMoon.bat          Chạy các dịch vụ
+├── Stop-BlueMoon.bat           Dừng các dịch vụ
+├── scripts/                    PowerShell cho ba file BAT
+├── .env.example                Cấu hình đường dẫn tùy chọn
+├── schema.sql                  Cấu trúc PostgreSQL
+├── database/seed.sql           Dữ liệu mẫu dành cho database mới
+├── backend/                    Spring Boot, Gradle Wrapper
+├── frontend/                   React, TypeScript, Vite
+└── docs/                       Kế hoạch và bảng API
 ```
-
-**Quy tắc tổ chức Backend:** Router chỉ nhận request/response và gọi
-service; business logic đặt trong service; truy vấn DB đặt trong
-repository hoặc lớp truy cập dữ liệu thống nhất; schema Pydantic dùng để
-validate/serialize; model SQLAlchemy mô tả bảng.
 
 ## 9. Chạy dự án local
 
-Các lệnh dưới đây là quy ước mục tiêu; nhóm tạo file tương ứng trong quá
-trình khởi tạo repository.
-
 ### 9.1. Clone và cấu hình
 
-```bash
-git clone <repository-url>
-cd blue-moon
-cp backend/.env.example backend/.env
-cp frontend/.env.example frontend/.env
+Dành cho Windows 10/11, Windows PowerShell 5.1 và CMD. Chạy dưới cùng một tài khoản Windows thông thường. Cần Internet cho lần tải thư viện đầu tiên. Cài sẵn các công cụ sau.
+
+| Công cụ | Yêu cầu |
+| --- | --- |
+| [Git](https://git-scm.com/download/win) | Clone và pull source |
+| [JDK](https://adoptium.net/) | JDK 17–25, khuyến nghị 17 hoặc 21. Dùng Gradle Wrapper đi kèm |
+| [Node.js](https://nodejs.org/) | 22.12 trở lên, khuyến nghị 24 LTS kèm npm |
+| [PostgreSQL](https://www.postgresql.org/download/windows/) | Bản đầy đủ 14 trở lên, có server, psql, pg_ctl, initdb, btree_gist và pgcrypto. Dùng đúng phiên bản chính cũ nếu đã có dữ liệu |
+| [Stripe CLI](https://docs.stripe.com/cli/install) | Chỉ cần khi thử Stripe Checkout |
+
+**Lần đầu trên máy mới** mở CMD và chạy từng dòng sau khi các thay đổi đã được đẩy lên nhánh bạn dùng.
+
+```cmd
+git clone https://github.com/ducvm206/bluemoon.git
+cd bluemoon
+Setup-BlueMoon.bat
+Start-BlueMoon.bat
 ```
 
-Không commit `.env`.
+Sau khi vào thư mục repo, chuyển sang nhánh nhóm đã chia sẻ có đủ ba file BAT. Có thể nhấp đúp từng file BAT trong Explorer. Đợi Setup báo thành công trước khi Start.
 
-### 9.2. Khởi động Database
+**Mỗi ngày** mở [Start-BlueMoon.bat](Start-BlueMoon.bat). Trang [Blue Moon](http://127.0.0.1:5181) tự mở khi API sẵn sàng. Giữ cửa sổ dịch vụ mở. Khi đã kết thúc giao dịch, chạy [Stop-BlueMoon.bat](Stop-BlueMoon.bat).
 
-```bash
-docker compose up -d db
+**Cập nhật sau khi nhóm thay đổi code** chạy tại thư mục gốc, đợi từng lệnh thành công.
+
+```cmd
+Stop-BlueMoon.bat
+git pull --ff-only
+Setup-BlueMoon.bat
+Start-BlueMoon.bat
 ```
 
-### 9.3. Backend
+Setup lấy thư viện bằng `npm ci` khi cần và build lại JAR. Setup không tự chạy lại schema hoặc seed cho database có sẵn. Nếu thay đổi cấu trúc bảng, xem hướng dẫn migration của thay đổi đó trước khi Start.
 
-```bash
-cd backend
-python -m venv .venv
-source .venv/bin/activate
-pip install -e ".[dev]"
-alembic upgrade head
-uvicorn app.main:app --reload
+### 9.2. Database và tài khoản mẫu
+
+Script tạo PostgreSQL riêng trên `127.0.0.1:55481`, database `postgres`, user `it`. Không cần tạo database trong pgAdmin. PostgreSQL hệ thống ở cổng 5432 không bị dừng hay thay đổi.
+
+- Máy mới chạy [schema.sql](schema.sql) và [database/seed.sql](database/seed.sql) một lần qua psql để tạo 15 tài khoản, gồm 12 cư dân cho 12 căn. Lệnh `\ir` trong seed cần psql. Chỉ A101 và B101 có chỉ số điện 100–150 kWh, đơn giá quản lý 5.000 đ/m², phí cố định 50.000 đ và điện 3.000 đ/kWh. A101 có hóa đơn đã phát hành 500.000 đ, B101 có bản nháp cùng số tiền cho tháng khởi tạo. Đơn giá mẫu có hiệu lực 12 tháng.
+- Máy đã dùng script cũ cần tắt dự án trước khi chạy Setup lần đầu. Nếu có `backend/build/it`, Setup sao chép database, mật khẩu và chứng từ sang `.bluemoon/data` rồi kiểm tra. Bản gốc được giữ nguyên. **Không chạy Gradle clean trước khi chuyển xong.**
+- Khi đã có `.bluemoon/data`, mọi lần Setup sau dùng dữ liệu tại đó. Dùng `.bluemoon/data/pw` để kết nối pgAdmin. Mật khẩu database riêng cho máy, khác mật khẩu đăng nhập ứng dụng.
+
+| Vai trò | Email trên máy mới |
+| --- | --- |
+| Admin | `admin@example.test` |
+| Manager tòa A, B | `ma@example.test`, `mb@example.test` |
+| Cư dân A101, B101 | `ra@example.test`, `rb@example.test` |
+| Cư dân A102–A106 | `ra102@example.test` đến `ra106@example.test` |
+| Cư dân B102–B106 | `rb102@example.test` đến `rb106@example.test` |
+
+Mật khẩu mẫu **`MoonTest!2026`** chỉ dùng thử trên localhost. Máy đã có dữ liệu giữ nguyên tài khoản và mật khẩu cũ.
+
+**Máy đã có database** có thể [bổ sung 10 cư dân](docs/DATABASE_GUIDE.md#bổ-sung-10-cư-dân) mà vẫn giữ hóa đơn và giao dịch cũ. Chạy lần lượt trong CMD tại thư mục dự án, đợi từng lệnh thành công trước khi tiếp tục.
+
+```bat
+Stop-BlueMoon.bat
+Setup-BlueMoon.bat -AddResidents
+Start-BlueMoon.bat
 ```
 
-Swagger: `http://localhost:8000/docs`
+**Sao lưu** bằng cách dừng dự án, sao chép toàn bộ `.bluemoon/data` ra ngoài repo và bảo vệ bản sao vì có dữ liệu cá nhân, mật khẩu và chứng từ. Git bỏ qua `.bluemoon/` và `.env`. Không dùng `git clean -fdx` hoặc xóa thư mục dự án khi chưa sao lưu. Không chia sẻ thư mục database qua Git.
 
-### 9.4. Frontend
+### 9.3. Backend và cấu hình cục bộ
 
-```bash
-cd frontend
-npm install
-npm run dev
+API chạy ở `http://127.0.0.1:8081/api/v1`. Setup chọn JDK, dùng Gradle Wrapper biên dịch tương thích Java 17, tạo JWT secret riêng và mã hóa bằng Windows DPAPI. Start chạy JAR trong `backend/build/libs`. Sau khi sửa Java cần dừng ứng dụng và chạy lại Setup.
+
+Thông thường không cần tạo file cấu hình. Nếu không tự tìm thấy công cụ, chạy `copy .env.example .env` ở thư mục gốc khi chưa có `.env`. Điền đường dẫn thực, không đặt dấu ngoặc kép. Ví dụ:
+
+```dotenv
+BLUEMOON_PG_BIN=C:\Program Files\PostgreSQL\19\bin
+BLUEMOON_JDK=C:\Program Files\Java\jdk-22
+BLUEMOON_STRIPE_CLI=C:\stripe\stripe.exe
+BLUEMOON_STRIPE=auto
 ```
 
-Frontend: `http://localhost:5173`
+Chỉ điền dòng cần thay đổi. Không đặt mật khẩu hoặc khóa Stripe vào file này. Nếu Setup báo cổng bận, chạy `Stop-BlueMoon.bat -Check` để kiểm tra trước khi dừng. Nếu không khởi động được PostgreSQL, kiểm tra đúng phiên bản và `.bluemoon/data/postgres.log`. Khi tạo mới bị lỗi, xem log trong `.bluemoon/init-*`.
+
+### 9.4. Frontend và kiểm tra trạng thái
+
+Vite dùng `http://127.0.0.1:5181`. Dùng đúng địa chỉ này để khớp CORS và phiên đăng nhập. Lưu file React để Vite tự tải lại. Xem thêm [hướng dẫn frontend](frontend/README.md).
+
+| Lệnh CMD | Chức năng |
+| --- | --- |
+| `Start-BlueMoon.bat -Check` | Kiểm tra các dịch vụ đang chạy, không mở trình duyệt |
+| `Start-BlueMoon.bat -NoBrowser` | Khởi chạy không mở trình duyệt |
+| `Stop-BlueMoon.bat -Check` | Hiện các tiến trình dự kiến dừng |
+| `Stop-BlueMoon.bat` | Dừng Vite, listener Stripe của dự án, backend và PostgreSQL riêng. Các giao dịch SQL chưa commit sẽ bị hủy |
 
 ### 9.5. Stripe webhook local
 
-Cài Stripe CLI theo tài liệu chính thức, đăng nhập sandbox và forward
-webhook tới backend local. Ghi secret được CLI cấp vào
-`STRIPE_WEBHOOK_SECRET`. Không dùng webhook secret của môi trường khác.
+Stripe là tùy chọn. Khi không có khóa, vẫn đăng nhập, lập hóa đơn, gửi chứng từ và duyệt thanh toán thủ công được.
+
+1. Cài Stripe CLI, dừng dự án rồi chạy `Setup-BlueMoon.bat -Stripe`. Đăng nhập CLI bằng trình duyệt và nhập khóa `sk_test_...` của cùng sandbox khi được hỏi.
+2. Khóa được mã hóa theo tài khoản Windows tại `%LOCALAPPDATA%\BlueMoon\stripe-test.dpapi`. Start dùng lại khóa đã lưu trên cùng máy và cùng tài khoản. Đổi khóa bằng `Start-BlueMoon.bat -ResetStripeKey` rồi khởi động lại.
+3. Chạy `Start-BlueMoon.bat`. Script lấy webhook secret từ CLI và chuyển sự kiện đến `http://127.0.0.1:8081/api/v1/payments/stripe/webhook`. Giữ cửa sổ listener mở. Dùng `Start-BlueMoon.bat -NoStripe` khi khởi động từ trạng thái tắt hoặc đặt `BLUEMOON_STRIPE=off` để tắt Stripe.
+4. Trên máy mới, đăng nhập cư dân A101, mở hóa đơn và chọn Stripe thử nghiệm. Kiểm tra CLI có `checkout.session.completed` trả HTTP 200, lịch sử có `SUCCEEDED` và hóa đơn chuyển sang `PAID` khi trả đủ. Nếu đã thanh toán nhưng giao dịch còn chờ, kiểm tra webhook trước khi thử lại.
 
 ## 10. Phân chia công việc cho 6 thành viên
 
@@ -570,7 +587,7 @@ báo cáo/nghiệp vụ. Để cân bằng:
 
 | Giai đoạn          | Công việc                                                               | Kết quả                      |
 | :------------------- | :------------------------------------------------------------------------ | :----------------------------- |
-| 0\. Khởi tạo       | Repo, Docker Compose, FE/BE skeleton, lint, env example, branch rules     | Tất cả chạy local           |
+| 0\. Khởi tạo       | Repo, Windows BAT / PowerShell, FE/BE skeleton, lint, env example, branch rules     | Tất cả chạy local           |
 | 1\. Contract         | Chốt ERD, migration đầu tiên, API naming, response/error format, RBAC | FE/BE thống nhất hợp đồng |
 | 2\. Core data        | Auth/RBAC, building/apartment/resident, fee/utility                       | Quản lý dữ liệu nền       |
 | 3\. Billing          | Generate invoice, view invoice, debt calculations                         | Có quy trình thu phí        |
@@ -611,12 +628,11 @@ refactor(resident): split resident service
 
 ### Coding rules
 
-- Backend: Ruff + Black + Mypy; type hints cho service/repository;
-  Pydantic schemas riêng cho request/response.
+- Backend dùng Spring Boot, tách controller, service, repository và DTO cho request/response.
 - Frontend: TypeScript strict; ESLint + Prettier; tránh `any`.
 - API: pagination cho danh sách; filter/sort có giới hạn; lỗi trả về
   format thống nhất.
-- Database: thay đổi schema qua Alembic migration; không sửa schema trực
+- Database: thay đổi schema qua migration SQL; không sửa schema trực
   tiếp trên DB dùng chung.
 - Mỗi PR cần mô tả thay đổi, cách test, ảnh UI nếu có, migration nếu có.
 
@@ -660,11 +676,11 @@ Một chức năng chỉ được xem là hoàn thành khi:
 
 ## 15. Tài liệu tham khảo kỹ thuật
 
-- [FastAPI](https://fastapi.tiangolo.com/)
+- [Spring Boot](https://spring.io/projects/spring-boot)
 - [React](https://react.dev/)
 - [Vite](https://vite.dev/)
-- [SQLAlchemy](https://docs.sqlalchemy.org/)
-- [Alembic](https://alembic.sqlalchemy.org/)
+- [Spring Data JPA](https://spring.io/projects/spring-data-jpa)
+- [Gradle](https://gradle.org/)
 - [PostgreSQL](https://www.postgresql.org/docs/)
 - [Stripe Checkout](https://docs.stripe.com/checkout/quickstart)
 - [Stripe Checkout fulfillment and
