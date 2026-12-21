@@ -46,5 +46,5 @@ export const query = (path: string, params: Record<string, string | number | und
   const search = new URLSearchParams()
   for (const [k, v] of Object.entries(params))
     if (v !== undefined && v !== '') search.set(k, String(v))
-  return path + (search.size ? '?' + search.toString() : '')
+  return path + (search.size ? (path.includes('?') ? '&' : '?') + search.toString() : '')
 }

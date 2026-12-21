@@ -1,3 +1,4 @@
+import { CodeSearch, FinanceList, type Tick } from '@/components/FinanceList'
 import { useState, useEffect } from 'react'
 import { Link, useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -7,7 +8,7 @@ import { ApiError } from '@/services/api'
 import { Badge, Button, Table, Title, Result, ErrorText } from '@/components/ui'
 import { SaveForm } from '@/components/Forms'
 import { Collection, Select } from '@/components/Collection'
-import { date } from '@/lib/format'
+import { date, query } from '@/lib/format'
 import { money, payable, type Invoice, type Payment } from '@/lib/finance'
 const formats = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
 export const validProof = (file: File) =>
@@ -159,6 +160,8 @@ function Checkout({ invoice: i }: { invoice: Invoice }) {
   )
 }
 export function Payments() {
+  const [search, find] = useState('')
+  const manager = useUser().role === 'MANAGER'
   const resident = useUser().role === 'RESIDENT'
   const [params] = useSearchParams(),
     [invoiceId, set] = useState(params.get('invoiceId') ?? ''),
@@ -172,6 +175,7 @@ export function Payments() {
       <section className="panel">
         {!resident && (
           <div className="filters">
+            <CodeSearch value={search} change={find} />
             <input
               className="control"
               placeholder="Mã hóa đơn"
@@ -195,25 +199,43 @@ export function Payments() {
             />
           </div>
         )}
-        <Collection<Payment>
-          path={resident ? '/payments/my-history' : '/payments'}
-          params={resident ? undefined : { invoiceId, status }}
-        >
-          {(rows) => <PaymentRows rows={rows} />}
-        </Collection>
+        {resident ? (
+          <Collection<Payment> path="/payments/my-history">
+            {(rows) => <PaymentRows rows={rows} />}
+          </Collection>
+        ) : (
+          <FinanceList<Payment>
+            path={query('/payments', { invoiceId, status })}
+            search={search}
+            action={manager ? 'approve' : undefined}
+          >
+            {(rows, tick) => <PaymentRows rows={rows} tick={tick} />}
+          </FinanceList>
+        )}
       </section>
     </>
   )
 }
-export function PaymentRows({ rows }: { rows: Payment[] }) {
+export function PaymentRows({ rows, tick }: { rows: Payment[]; tick?: Tick }) {
   const root = useUser().role === 'RESIDENT' ? '/me' : '/manage'
   return (
     <Table
-      heads={['Ngày tạo', 'Hóa đơn', 'Phương thức', 'Số tiền', 'Trạng thái', '']}
+      heads={[
+        ...(tick ? ['Chọn'] : []),
+        'Mã hộ',
+        'Ngày tạo',
+        'Hóa đơn',
+        'Phương thức',
+        'Số tiền',
+        'Trạng thái',
+        '',
+      ]}
       empty={!rows.length}
     >
       {rows.map((p) => (
         <tr key={p.id}>
+          {tick && <td>{tick(p)}</td>}
+          <td>{p.apartmentNumber}</td>
           <td>{date(p.createdAt)}</td>
           <td>
             <Link to={root + '/invoices/' + p.invoiceId}>{p.invoiceId}</Link>

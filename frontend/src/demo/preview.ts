@@ -79,6 +79,7 @@ const invoice = {
   items,
 }
 const payment = {
+  apartmentNumber: 'A101',
   id: 'pay',
   invoiceId: 'inv',
   amount: 200000,

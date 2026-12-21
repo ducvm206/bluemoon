@@ -1,3 +1,4 @@
+import { CodeSearch, matchesCode } from '@/components/FinanceList'
 import { useState } from 'react'
 import { useAll, useData } from '@/hooks/data'
 import { useUser } from '@/app/session'
@@ -54,6 +55,14 @@ const titles: Record<string, string> = {
   due_date: 'Hạn trả',
   as_of_date: 'Ngày chọn',
 }
+export function filterReport(content: string, search: string) {
+  if (!search.trim()) return content
+  const [heads = [], ...rows] = csv(content)
+  const index = heads.indexOf('apartment')
+  return [heads, ...rows.filter((row) => matchesCode(row[index], search))]
+    .map((row) => row.map((field) => '"' + field.replaceAll('"', '""') + '"').join(','))
+    .join('\r\n')
+}
 function Preview({ report, kind }: { report: Report; kind: string }) {
   const [heads = [], ...rows] = csv(report.content)
   const metric =
@@ -101,6 +110,7 @@ function Preview({ report, kind }: { report: Report; kind: string }) {
   )
 }
 export function Reports() {
+  const [search, find] = useState('')
   const buildings = useAll<Building>('/buildings')
   const manager = useUser().role === 'MANAGER'
   const [buildingId, set] = useState(''),
@@ -150,6 +160,7 @@ export function Reports() {
               </option>
             ))}
           </select>
+          <CodeSearch value={search} change={find} />
           {!debts && (
             <label>
               Từ ngày
@@ -173,7 +184,11 @@ export function Reports() {
         </div>
         <ErrorText error={buildings.error} />
         {valid ? (
-          <Result value={report}>{(r) => <Preview report={r} kind={kind} />}</Result>
+          <Result value={report}>
+            {(r) => (
+              <Preview report={{ ...r, content: filterReport(r.content, search) }} kind={kind} />
+            )}
+          </Result>
         ) : (
           <Empty>
             {manager && !buildingId ? 'Chọn tòa nhà để xem báo cáo.' : 'Chọn khoảng ngày hợp lệ.'}

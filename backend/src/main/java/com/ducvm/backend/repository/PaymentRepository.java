@@ -21,7 +21,7 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
         where (:invoiceId is null or payment.invoice.id = :invoiceId)
           and (:status is null or payment.status = :status)
           and (:managerId is null or payment.invoice.apartment.building.manager.id = :managerId)
-        order by payment.createdAt desc
+        order by payment.createdAt desc, payment.id
         """)
     Page<Payment> searchPayments(
         @Param("invoiceId") UUID invoiceId,

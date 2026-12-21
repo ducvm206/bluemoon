@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Copy, Plus, Check } from 'lucide-react'
 import { Button, Title, Badge, Table, Modal, Result, Empty, ErrorText } from '@/components/ui'
 import { Field, SaveForm } from '@/components/Forms'
-import { Select, Collection, aptOptions } from '@/components/Collection'
+import { Select, SearchableCollection, aptOptions } from '@/components/Collection'
 import { useAll, useData } from '@/hooks/data'
 import { useUser } from '@/app/session'
 import { ProfileFields } from '@/features/residents/ProfileFields'
@@ -69,7 +69,11 @@ export function Buildings() {
         </Button>
       </Title>
       <section className="panel">
-        <Collection<Building> path="/buildings">
+        <SearchableCollection<Building>
+          path="/buildings"
+          placeholder="Tìm tên tòa, địa chỉ, người phụ trách"
+          fields={(b) => [b.name, b.address, b.managerName]}
+        >
           {(rows) => (
             <Table heads={['Tên tòa nhà', 'Địa chỉ', 'Phụ trách', '']} empty={!rows.length}>
               {rows.map((b) => (
@@ -96,7 +100,7 @@ export function Buildings() {
               ))}
             </Table>
           )}
-        </Collection>
+        </SearchableCollection>
       </section>
       {mode === 'form' && (
         <SaveForm
@@ -161,13 +165,18 @@ export function Apartments() {
         </Button>
       </Title>
       <section className="panel">
-        <div className="toolbar">
-          <div className="filters">
-            <Select label="Tất cả tòa nhà" choices={choices} value={filter} change={change} />
-            <ErrorText error={buildings.error} />
-          </div>
-        </div>
-        <Collection<Apartment> path="/apartments" params={{ buildingId: filter }}>
+        <SearchableCollection<Apartment>
+          path="/apartments"
+          params={{ buildingId: filter }}
+          placeholder="Tìm mã căn hộ, tên tòa"
+          fields={(a) => [a.apartmentNumber, a.buildingName]}
+          filters={
+            <>
+              <Select label="Tất cả tòa nhà" choices={choices} value={filter} change={change} />
+              <ErrorText error={buildings.error} />
+            </>
+          }
+        >
           {(rows) => (
             <Table
               heads={['Căn hộ', 'Tòa nhà', 'Tầng', 'Diện tích', 'Trạng thái', '']}
@@ -210,7 +219,7 @@ export function Apartments() {
               ))}
             </Table>
           )}
-        </Collection>
+        </SearchableCollection>
       </section>
       {mode === 'form' && (
         <SaveForm
@@ -395,7 +404,16 @@ export function Residents() {
         </Button>
       </Title>
       <section className="panel">
-        <Collection<Resident> path="/residents">
+        <SearchableCollection<Resident>
+          path="/residents"
+          placeholder="Tìm họ tên, điện thoại, email, mã căn hộ"
+          fields={(r) => [
+            r.fullName,
+            r.phone,
+            r.email,
+            ...r.apartments.filter((a) => !a.endDate).map((a) => a.apartmentNumber),
+          ]}
+        >
           {(rows) => (
             <Table
               heads={['Họ tên', 'Điện thoại', 'Căn hiện tại', 'Email', '']}
@@ -407,7 +425,12 @@ export function Residents() {
                     <b>{r.fullName}</b>
                   </td>
                   <td>{r.phone || '—'}</td>
-                  <td>{r.apartments.find((a) => !a.endDate)?.apartmentNumber || '—'}</td>
+                  <td>
+                    {r.apartments
+                      .filter((a) => !a.endDate)
+                      .map((a) => a.apartmentNumber)
+                      .join(', ') || '—'}
+                  </td>
                   <td>{r.email || '—'}</td>
                   <td>
                     <Button
@@ -424,7 +447,7 @@ export function Residents() {
               ))}
             </Table>
           )}
-        </Collection>
+        </SearchableCollection>
       </section>
       {mode === 'form' && (
         <SaveForm<Resident>

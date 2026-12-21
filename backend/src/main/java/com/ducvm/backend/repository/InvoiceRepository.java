@@ -59,6 +59,7 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID> {
               select link.id from ApartmentResident link
               where link.apartment = invoice.apartment and link.resident.user.id = :residentUserId
                 and link.endDate is null))
+        order by invoice.billingPeriod desc, invoice.id
         """)
     Page<Invoice> searchInvoicesForActor(
         @Param("apartmentId") UUID apartmentId,
@@ -95,6 +96,7 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID> {
           and invoice.status in ('ISSUED', 'PARTIALLY_PAID', 'OVERDUE')
           and invoice.totalAmount > coalesce((select sum(payment.amount) from Payment payment
               where payment.invoice = invoice and payment.status = 'SUCCEEDED'), 0)
+        order by invoice.dueDate, invoice.id
         """)
     List<Invoice> findOutstandingInvoicesForActor(
         @Param("apartmentId") UUID apartmentId,

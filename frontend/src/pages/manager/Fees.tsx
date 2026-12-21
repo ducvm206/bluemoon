@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Button, Result, Title, Table, ErrorText } from '@/components/ui'
 import { Field, SaveForm } from '@/components/Forms'
-import { HousingFilter, Select } from '@/components/Collection'
-import { useData } from '@/hooks/data'
+import { CodeSearch, matchesCode } from '@/components/FinanceList'
+import { Select } from '@/components/Collection'
+import { useData, useAll } from '@/hooks/data'
 import { date, query, labels } from '@/lib/format'
-import { today, period, housing, money, type Invoice } from '@/lib/finance'
-import type { Page } from '@/types'
+import { today, period, money, type Invoice } from '@/lib/finance'
+import type { Page, Apartment, Building } from '@/types'
 type Fee = {
   id: string
   name: string
@@ -220,14 +221,40 @@ function Rates({ fee }: { fee: Fee }) {
   )
 }
 export function Readings() {
-  const [target, set] = useState(housing),
+  const buildings = useAll<Building>('/buildings')
+  const units = useAll<Apartment>('/apartments')
+  const [buildingId, setBuilding] = useState(''),
+    [search, find] = useState(''),
+    [selected, pick] = useState(''),
     [month, choose] = useState(today().slice(0, 7))
+  const rooms = (units.data ?? [])
+    .filter(
+      (a) => (!buildingId || a.buildingId === buildingId) && matchesCode(a.apartmentNumber, search),
+    )
+    .sort((a, b) => a.apartmentNumber.localeCompare(b.apartmentNumber, 'vi', { numeric: true }))
+  const active = rooms.find((a) => a.id === selected) ?? rooms[0]
   return (
     <>
-      <Title name="Chỉ số điện nước" desc="Chọn căn hộ và kỳ thu để ghi chỉ số." />
+      <Title name="Chỉ số điện nước" desc="Chọn căn hộ để xem hoặc ghi chỉ số theo kỳ." />
       <section className="panel">
         <div className="filters">
-          <HousingFilter value={target} change={set} />
+          <Select
+            label="Tất cả tòa nhà"
+            choices={buildings.data?.map((b) => [b.id, b.name]) ?? []}
+            value={buildingId}
+            change={(id) => {
+              setBuilding(id)
+              pick('')
+              find('')
+            }}
+          />
+          <CodeSearch
+            value={search}
+            change={(s) => {
+              find(s)
+              pick('')
+            }}
+          />
           <label>
             Kỳ thu
             <input
@@ -238,13 +265,46 @@ export function Readings() {
             />
           </label>
         </div>
-        {target.apartmentId && month && (
-          <Meters
-            key={target.apartmentId + month}
-            apartmentId={target.apartmentId}
-            billingPeriod={period(month)}
-          />
-        )}
+        <ErrorText error={buildings.error} />
+        <Result value={units}>
+          {() =>
+            active ? (
+              <div className="grid md:grid-cols-[12rem_minmax(0,1fr)]">
+                <aside className="border-b md:border-r border-line">
+                  <h2 className="px-4 py-3 font-bold">Căn hộ ({rooms.length})</h2>
+                  <div className="flex overflow-auto md:flex-col md:max-h-[60vh] gap-1 p-2">
+                    {rooms.map((a) => (
+                      <button
+                        key={a.id}
+                        aria-pressed={active.id === a.id}
+                        className="whitespace-nowrap text-left rounded-lg px-3 py-2 hover:bg-blue-50 aria-pressed:bg-blue-100 aria-pressed:text-primary"
+                        onClick={() => pick(a.id)}
+                      >
+                        <b>{a.apartmentNumber}</b> · Tòa {a.buildingName}
+                      </button>
+                    ))}
+                  </div>
+                </aside>
+                <div className="min-w-0">
+                  <h2 className="px-4 pt-4 font-bold">
+                    Căn {active.apartmentNumber} · Tòa {active.buildingName} · {month}
+                  </h2>
+                  {month ? (
+                    <Meters
+                      key={active.id + month}
+                      apartmentId={active.id}
+                      billingPeriod={period(month)}
+                    />
+                  ) : (
+                    <p className="p-4">Chọn kỳ thu để xem chỉ số.</p>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p className="p-5">Không tìm thấy căn hộ.</p>
+            )
+          }
+        </Result>
       </section>
     </>
   )
@@ -278,6 +338,7 @@ function Meters({ apartmentId, billingPeriod }: { apartmentId: string; billingPe
           <>
             <ErrorText error={fees.error || invoices.error} />
             <div className="p-4">
+              {!rows.length && <p className="mb-3 text-muted">Chưa có chỉ số trong kỳ này.</p>}
               {locked ? (
                 invoices.data && 'Đã có hóa đơn, chỉ số đã khóa.'
               ) : (

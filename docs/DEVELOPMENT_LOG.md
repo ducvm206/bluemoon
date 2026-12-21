@@ -26,3 +26,11 @@
 - Dữ liệu của demo Vite tách khỏi seed PostgreSQL. Khi đổi seed, đồng bộ kiểm tra trong Setup và tài liệu. Nếu thay đổi cấu trúc bảng, chuẩn bị migration cho database đã có dữ liệu.
 
 Khi ghi mốc mới, thêm mục mô tả thay đổi, cách tái hiện, dữ liệu sử dụng, kiểm thử đã chạy và giới hạn. Không ghi thông tin bí mật.
+
+## Duyệt hàng loạt và tra cứu theo mã hộ
+
+- Mở Hóa đơn, lọc kỳ và mã hộ. Chọn từng dòng hoặc cả trang rồi bấm **Duyệt đã chọn**. **Duyệt toàn bộ** lấy mọi hóa đơn nháp khớp bộ lọc trên tất cả các trang. Kiểm tra danh sách và tổng tiền trước khi phát hành.
+- Trong Thanh toán, chỉ quản lý được duyệt khoản thủ công đang chờ. Kiểm tra chứng từ từng khoản trước khi xác nhận. API thanh toán bổ sung `apartmentNumber`, cần chạy backend mới để tìm theo mã hộ.
+- Giao diện tải các trang theo bộ lọc, tìm theo một phần mã hộ và gọi API duyệt từng mục tuần tự. Nếu có lỗi, kiểm tra các mục chưa xác nhận trước khi thử lại. Các mục đã thành công vẫn giữ kết quả.
+- Chỉ số điện nước lấy danh sách từ căn hộ, kể cả căn chưa ghi. Thử chọn A102 trong kỳ chưa lập hóa đơn rồi bấm **Ghi chỉ số**. Báo cáo xuất CSV theo kết quả tìm kiếm.
+- Bộ 21 kiểm thử Vitest đã đạt, gồm bốn ca mới trong [management.test.tsx](../frontend/src/test/management.test.tsx) dùng dữ liệu giả lập. Backend đã biên dịch. Chưa duyệt hàng loạt trên PostgreSQL thật.

@@ -1,3 +1,4 @@
+import { CodeSearch, FinanceList, type Tick } from '@/components/FinanceList'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useUser } from '@/app/session'
@@ -9,15 +10,25 @@ import { date, query } from '@/lib/format'
 import { housing, money, period, payable, states, today, type Invoice } from '@/lib/finance'
 import type { Apartment } from '@/types'
 
-export function InvoiceRows({ rows }: { rows: Invoice[] }) {
+export function InvoiceRows({ rows, tick }: { rows: Invoice[]; tick?: Tick }) {
   const root = useUser().role === 'RESIDENT' ? '/me' : '/manage'
   return (
     <Table
-      heads={['Căn • Kỳ', 'Hạn trả', 'Tổng tiền', 'Đã trả', 'Còn lại', 'Trạng thái', '']}
+      heads={[
+        ...(tick ? ['Chọn'] : []),
+        'Căn • Kỳ',
+        'Hạn trả',
+        'Tổng tiền',
+        'Đã trả',
+        'Còn lại',
+        'Trạng thái',
+        '',
+      ]}
       empty={!rows.length}
     >
       {rows.map((i) => (
         <tr key={i.id}>
+          {tick && <td>{tick(i)}</td>}
           <td>
             <b>{i.apartmentNumber}</b> · {i.billingPeriod.slice(0, 7)}
           </td>
@@ -42,6 +53,7 @@ export function InvoiceRows({ rows }: { rows: Invoice[] }) {
 }
 export function Invoices({ debts = false }: { debts?: boolean }) {
   const resident = useUser().role === 'RESIDENT'
+  const [search, find] = useState('')
   const [target, set] = useState(housing),
     [status, filter] = useState(''),
     [from, start] = useState(''),
@@ -78,7 +90,10 @@ export function Invoices({ debts = false }: { debts?: boolean }) {
               choices={aptOptions(units.data?.apartments)}
             />
           ) : (
-            <HousingFilter value={target} change={set} />
+            <>
+              <HousingFilter value={target} change={set} />
+              <CodeSearch value={search} change={find} />
+            </>
           )}
           <Select
             label="Tất cả trạng thái"
@@ -99,7 +114,7 @@ export function Invoices({ debts = false }: { debts?: boolean }) {
             </>
           )}
         </div>
-        {debts && (
+        {debts && !search.trim() && (
           <Result value={summary}>
             {(s) => (
               <p className="p-5 font-bold">
@@ -110,6 +125,28 @@ export function Invoices({ debts = false }: { debts?: boolean }) {
         )}
         {invalid ? (
           <p role="alert">Kỳ kết thúc phải từ kỳ bắt đầu.</p>
+        ) : !resident ? (
+          <FinanceList<Invoice>
+            path={query(debts ? '/debts' : '/invoices', {
+              ...target,
+              status,
+              ...(debts ? {} : { fromPeriod: period(from), toPeriod: period(to) }),
+            })}
+            search={search}
+            action={debts ? undefined : 'issue'}
+            summary={
+              debts && search.trim()
+                ? (rows) => (
+                    <p className="p-5 font-bold">
+                      {rows.length} hóa đơn còn nợ ·{' '}
+                      {money(rows.reduce((sum, i) => sum + i.remainingAmount, 0))}
+                    </p>
+                  )
+                : undefined
+            }
+          >
+            {(rows, tick) => <InvoiceRows rows={rows} tick={tick} />}
+          </FinanceList>
         ) : (
           <Collection<Invoice>
             path={debts ? '/debts' : '/invoices'}
@@ -128,6 +165,7 @@ export function Invoices({ debts = false }: { debts?: boolean }) {
 }
 type Batch = { generatedCount: number; invoices: Invoice[] }
 export function Generate() {
+  const [search, find] = useState('')
   const [target, set] = useState(housing),
     [month, choose] = useState(today().slice(0, 7)),
     [open, show] = useState(false),
@@ -142,7 +180,7 @@ export function Generate() {
       />
       <section className="panel">
         <div className="filters">
-          <HousingFilter value={target} change={set} />
+          <HousingFilter value={target} change={set} search={search} onSearch={find} />
           <label>
             Kỳ thu
             <input
@@ -152,7 +190,10 @@ export function Generate() {
               onChange={(e) => choose(e.target.value)}
             />
           </label>
-          <Button disabled={!month || !(apartmentId || buildingId)} onClick={() => show(true)}>
+          <Button
+            disabled={!month || !(apartmentId || (buildingId && !search.trim()))}
+            onClick={() => show(true)}
+          >
             Tạo bản nháp
           </Button>
         </div>

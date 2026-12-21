@@ -26,6 +26,7 @@ export const payable = (i: Pick<Invoice, 'status' | 'remainingAmount'>) =>
 export type Payment = {
   id: string
   invoiceId: string
+  apartmentNumber?: string
   amount: number
   method: string
   status: string
