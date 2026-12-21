@@ -135,6 +135,8 @@ Cột cuối dùng để kiểm thử giới hạn của backend. API hóa đơn
 
 ### Kết quả kiểm tra tích hợp phần B
 
+Bảng dưới ghi nhận đợt kiểm thử trước khi cấu hình Stripe. Sau đó nhóm đã kiểm thử thành công Checkout và webhook tự động trên sandbox. Xem [nhật ký phát triển](DEVELOPMENT_LOG.md) để biết các ca còn mở.
+
 Đã chạy Chrome với Vite, Spring Boot và PostgreSQL 19 riêng, khởi tạo từ schema.sql. JDBC dùng cấu hình truy vấn mặc định. Kiểm thử hồi quy ở backend/src/test/java/com/ducvm/backend/FinancePostgresTests.java dùng transaction được rollback, chỉ giả lập StripeGateway. Chạy Gradle test với database thử đã có schema và cấu hình JWT như khi chạy backend.
 
 | Ca | Kết quả | Bằng chứng |
@@ -149,4 +151,4 @@ Cột cuối dùng để kiểm thử giới hạn của backend. API hóa đơn
 | 11 | Một phần | Chờ duyệt vẫn nợ 500.000 đ, duyệt 200.000 đ còn 300.000 đ. Hai dashboard và tổng công nợ khớp. Tất toán bằng sự kiện mô phỏng trên hóa đơn thử độc lập. |
 | 12 | Đạt các luồng chính | Đối chiếu ba CSV từ API. Nợ A101 hiện khi chọn hạn 04/01/2027. Manager thiếu tòa trả 400, khác tòa trả 403, Admin được xem tổng hợp. |
 
-Người B và người phụ trách backend tiếp tục ca 07, 09–11 với Stripe test. Người A review kết quả.
+Kế hoạch tại thời điểm lập bảng là người B và người phụ trách backend tiếp tục ca 07, 09–11 với Stripe test. Người A review kết quả.

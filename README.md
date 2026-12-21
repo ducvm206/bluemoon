@@ -10,6 +10,8 @@
 
 **Chạy nhanh trên Windows** · [Cài công cụ và xem tài khoản mẫu](#9-chạy-dự-án-local) → [Setup](Setup-BlueMoon.bat) → [Start](Start-BlueMoon.bat) → [Stop](Stop-BlueMoon.bat). Stripe là tùy chọn.
 
+**Tiếp tục với Codex trên máy khác** · Đọc [AGENTS.md](AGENTS.md), [ngữ cảnh dự án](docs/PROJECT_CONTEXT.md) và [nhật ký phát triển](docs/DEVELOPMENT_LOG.md). Khi chạy thử, xem [kiểm thử](docs/TESTING_GUIDE.md), [PostgreSQL và pgAdmin](docs/DATABASE_GUIDE.md) và [Stripe](docs/STRIPE_GUIDE.md).
+
 ---
 
 ## 📌 Mục lục
@@ -453,7 +455,7 @@ Setup-BlueMoon.bat
 Start-BlueMoon.bat
 ```
 
-Nếu nhóm chưa gộp vào nhánh mặc định, chạy `git switch feature/frontend-setup` sau khi vào thư mục repo hoặc chuyển sang nhánh nhóm đã chia sẻ. Có thể nhấp đúp từng file BAT trong Explorer. Đợi Setup báo thành công trước khi Start.
+Sau khi vào thư mục repo, chuyển sang nhánh nhóm đã chia sẻ có đủ ba file BAT. Có thể nhấp đúp từng file BAT trong Explorer. Đợi Setup báo thành công trước khi Start.
 
 **Mỗi ngày** mở [Start-BlueMoon.bat](Start-BlueMoon.bat). Trang [Blue Moon](http://127.0.0.1:5181) tự mở khi API sẵn sàng. Giữ cửa sổ dịch vụ mở. Khi đã kết thúc giao dịch, chạy [Stop-BlueMoon.bat](Stop-BlueMoon.bat).
 
@@ -472,7 +474,7 @@ Setup lấy thư viện bằng `npm ci` khi cần và build lại JAR. Setup kh�
 
 Script tạo PostgreSQL riêng trên `127.0.0.1:55481`, database `postgres`, user `it`. Không cần tạo database trong pgAdmin. PostgreSQL hệ thống ở cổng 5432 không bị dừng hay thay đổi.
 
-- Máy mới chạy [schema.sql](schema.sql) và [database/seed.sql](database/seed.sql) một lần trong cụm mới. Mỗi người có dữ liệu độc lập. Tòa A và B đều có căn 60 m², chỉ số điện 100–150 kWh, đơn giá quản lý 5.000 đ/m², phí cố định 50.000 đ và điện 3.000 đ/kWh. A101 có hóa đơn đã phát hành 500.000 đ, B101 có bản nháp cùng số tiền cho tháng khởi tạo. Đơn giá mẫu có hiệu lực 12 tháng.
+- Máy mới chạy [schema.sql](schema.sql) và [database/seed.sql](database/seed.sql) một lần qua psql để tạo 15 tài khoản, gồm 12 cư dân cho 12 căn. Lệnh `\ir` trong seed cần psql. Chỉ A101 và B101 có chỉ số điện 100–150 kWh, đơn giá quản lý 5.000 đ/m², phí cố định 50.000 đ và điện 3.000 đ/kWh. A101 có hóa đơn đã phát hành 500.000 đ, B101 có bản nháp cùng số tiền cho tháng khởi tạo. Đơn giá mẫu có hiệu lực 12 tháng.
 - Máy đã dùng script cũ cần tắt dự án trước khi chạy Setup lần đầu. Nếu có `backend/build/it`, Setup sao chép database, mật khẩu và chứng từ sang `.bluemoon/data` rồi kiểm tra. Bản gốc được giữ nguyên. **Không chạy Gradle clean trước khi chuyển xong.**
 - Khi đã có `.bluemoon/data`, mọi lần Setup sau dùng dữ liệu tại đó. Dùng `.bluemoon/data/pw` để kết nối pgAdmin. Mật khẩu database riêng cho máy, khác mật khẩu đăng nhập ứng dụng.
 
@@ -481,8 +483,18 @@ Script tạo PostgreSQL riêng trên `127.0.0.1:55481`, database `postgres`, use
 | Admin | `admin@example.test` |
 | Manager tòa A, B | `ma@example.test`, `mb@example.test` |
 | Cư dân A101, B101 | `ra@example.test`, `rb@example.test` |
+| Cư dân A102–A106 | `ra102@example.test` đến `ra106@example.test` |
+| Cư dân B102–B106 | `rb102@example.test` đến `rb106@example.test` |
 
 Mật khẩu mẫu **`MoonTest!2026`** chỉ dùng thử trên localhost. Máy đã có dữ liệu giữ nguyên tài khoản và mật khẩu cũ.
+
+**Máy đã có database** có thể [bổ sung 10 cư dân](docs/DATABASE_GUIDE.md#bổ-sung-10-cư-dân) mà vẫn giữ hóa đơn và giao dịch cũ. Chạy lần lượt trong CMD tại thư mục dự án, đợi từng lệnh thành công trước khi tiếp tục.
+
+```bat
+Stop-BlueMoon.bat
+Setup-BlueMoon.bat -AddResidents
+Start-BlueMoon.bat
+```
 
 **Sao lưu** bằng cách dừng dự án, sao chép toàn bộ `.bluemoon/data` ra ngoài repo và bảo vệ bản sao vì có dữ liệu cá nhân, mật khẩu và chứng từ. Git bỏ qua `.bluemoon/` và `.env`. Không dùng `git clean -fdx` hoặc xóa thư mục dự án khi chưa sao lưu. Không chia sẻ thư mục database qua Git.
 
